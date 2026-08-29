@@ -36,14 +36,14 @@ import { closeModal, closeDrawer, confirmAction } from './ui/modal.js';
    open — the audited build showed every tab to everyone and then explained
    the restriction in a banner. */
 const TABS = [
-  { id: 'overview',      label: 'Overview',   perm: null },
-  { id: 'pods',          label: 'Pods',       perm: 'pods.view' },
-  { id: 'parcels',       label: 'Parcels',    perm: 'parcels.view' },
-  { id: 'residents',     label: 'Residents',  perm: 'residents.directory' },
-  { id: 'tickets',       label: 'Tickets',    perm: 'tickets.view' },
-  { id: 'announcements', label: 'Notices',    perm: 'announcements.view' },
-  { id: 'activity',      label: 'Activity',   perm: 'activity.view' },
-  { id: 'settings',      label: 'Settings',   perm: 'settings.view' },
+  { id: 'overview',      label: 'Overview',   icon: 'grid',      perm: null },
+  { id: 'pods',          label: 'Pods',       icon: 'server',    perm: 'pods.view' },
+  { id: 'parcels',       label: 'Parcels',    icon: 'box',       perm: 'parcels.view' },
+  { id: 'residents',     label: 'Residents',  icon: 'users',     perm: 'residents.directory' },
+  { id: 'tickets',       label: 'Tickets',    icon: 'ticket',    perm: 'tickets.view' },
+  { id: 'announcements', label: 'Notices',    icon: 'megaphone', perm: 'announcements.view' },
+  { id: 'activity',      label: 'Activity',   icon: 'activity',  perm: 'activity.view' },
+  { id: 'settings',      label: 'Settings',   icon: 'settings',  perm: 'settings.view' },
 ];
 
 const VIEWS = {
@@ -71,8 +71,8 @@ class App {
   /* ---------------------------------------------------------------- chrome */
 
   mount() {
+    this.sidebar = $('#sidebar');
     this.appbar = $('#appbar');
-    this.nav = $('#nav');
     this.main = $('#main');
     this.toasts = $('#toasts');
 
@@ -94,21 +94,21 @@ class App {
     });
 
     /* Keyboard: arrow-key movement across the tablist, and a search shortcut. */
-    this.nav.addEventListener('keydown', (ev) => {
-      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(ev.key)) return;
-      const tabs = $$('.nav__tab', this.nav);
-      const i = tabs.indexOf(document.activeElement);
-      if (i === -1) return;
-      ev.preventDefault();
-      const next = ev.key === 'Home' ? 0
-        : ev.key === 'End' ? tabs.length - 1
-        : ev.key === 'ArrowRight' ? (i + 1) % tabs.length
-        : (i - 1 + tabs.length) % tabs.length;
-      tabs[next].focus();
-      tabs[next].click();
-    });
-
     document.addEventListener('keydown', (ev) => {
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ev.key) && this.sidebar?.contains(document.activeElement)) {
+        const tabs = $$('.sidebar__tab', this.sidebar);
+        const i = tabs.indexOf(document.activeElement);
+        if (i !== -1) {
+          ev.preventDefault();
+          const next = ev.key === 'Home' ? 0
+            : ev.key === 'End' ? tabs.length - 1
+            : ev.key === 'ArrowDown' ? (i + 1) % tabs.length
+            : (i - 1 + tabs.length) % tabs.length;
+          tabs[next].focus();
+          tabs[next].click();
+        }
+      }
+
       if ((ev.key === 'k' && (ev.metaKey || ev.ctrlKey)) || ev.key === '/') {
         if (ev.target.matches('input, textarea, select')) return;
         ev.preventDefault();
@@ -119,14 +119,26 @@ class App {
 
   actions() {
     return {
-      goto: (el, d) => route.go(d.view, { id: d.id || null, query: d.q ? { q: d.q } : (d.locker ? { locker: d.locker } : {}) }),
+      goto: (el, d) => {
+        const sb = $('#sidebar');
+        const bd = $('#sidebar-backdrop');
+        if (sb) sb.classList.remove('is-open');
+        if (bd) bd.classList.remove('is-open');
+        route.go(d.view, { id: d.id || null, query: d.q ? { q: d.q } : (d.locker ? { locker: d.locker } : {}) });
+      },
+      'toggle-sidebar': () => {
+        const sb = $('#sidebar');
+        const bd = $('#sidebar-backdrop');
+        if (sb) sb.classList.toggle('is-open');
+        if (bd) bd.classList.toggle('is-open');
+      },
       'select-pod': (el, d) => route.go('pods', { id: d.pod }),
       'set-query': (el, d) => route.setQuery({ [d.key]: d.value }),
 
       'open-search': () => flows.openSearchFlow(),
       'open-identity': () => flows.openIdentityFlow(),
 
-      'open-unlock': (el, d) => { closeDrawer(); flows.openUnlockFlow({ podId: d.pod, compartmentId: d.comp }); },
+      'open-unlock': (el, d) => { closeDrawer(); flows.openUnlockFlow({ podId: d?.pod || null, compartmentId: d?.comp || null }); },
       inspect: (el, d) => { closeModal(); flows.openLockerDrawer(d.pod, d.comp); },
       'open-report-fault': (el, d) => flows.openReportFaultFlow(d.pod, d.comp),
 
@@ -192,8 +204,8 @@ class App {
     const activeId = allowed ? tab.id : 'overview';
     if (!allowed) { route.go('overview', { replace: true }); return; }
 
-    this.renderAppbar();
-    this.renderNav(activeId);
+    this.renderSidebar(activeId);
+    this.renderAppbar(tab.label);
 
     const renderFn = VIEWS[activeId] || renderOverview;
     this.main.innerHTML = render(renderFn(id, query));
@@ -219,9 +231,67 @@ class App {
     this.resizeTimer = setTimeout(() => this.render(), 200);
   }
 
-  renderAppbar() {
+  renderSidebar(activeId) {
+    if (!this.sidebar) return;
     const soc = store.data.society;
     const u = store.user;
+    const m = store.metrics();
+    const badges = {
+      residents: m.pendingApprovals ? { n: m.pendingApprovals, tone: 'neutral' } : null,
+      tickets: m.openTickets ? { n: m.openTickets, tone: m.breachedTickets ? 'critical' : 'critical' } : null,
+      pods: m.fault ? { n: m.fault, tone: 'critical' } : null,
+      parcels: m.overdue ? { n: m.overdue, tone: 'attention' } : null,
+    };
+
+    const allowedTabs = TABS.filter((t) => !t.perm || store.can(t.perm));
+
+    this.sidebar.innerHTML = render(html`
+      <div class="sidebar__top">
+        <button type="button" class="sidebar__brand" data-action="goto" data-view="overview" aria-label="Tuckit Home">
+          <span class="sidebar__brand-mark" aria-hidden="true">T</span>
+          <div class="sidebar__brand-meta">
+            <span class="sidebar__brand-name">Tuckit</span>
+            <span class="sidebar__brand-soc" title="${raw(esc(soc.address))}">${soc.name}</span>
+          </div>
+        </button>
+      </div>
+
+      <nav class="sidebar__nav" role="tablist" aria-label="Dashboard sections">
+        <div class="sidebar__nav-title">Menu</div>
+        ${raw(allowedTabs.map((t) => {
+          const b = badges[t.id];
+          const isActive = t.id === activeId;
+          return `
+            <button type="button" class="sidebar__tab${isActive ? ' is-active' : ''}" role="tab" id="tab-${t.id}"
+                    aria-selected="${isActive}" tabindex="${isActive ? '0' : '-1'}"
+                    data-action="goto" data-view="${t.id}">
+              <span class="sidebar__tab-left">
+                <span class="sidebar__tab-icon">${icon(t.icon, 16)}</span>
+                <span class="sidebar__tab-label">${esc(t.label)}</span>
+              </span>
+              ${b ? `<span class="sidebar__count sidebar__count--${b.tone || 'neutral'}"
+                            aria-label="${b.n} items">${b.n}</span>` : ''}
+            </button>
+          `;
+        }).join(''))}
+      </nav>
+
+      <div class="sidebar__bottom">
+        <button type="button" class="sidebar__user" data-action="open-identity" aria-label="Switch signed-in user">
+          <span class="sidebar__user-av ${raw(u.role === 'guard' ? 'sidebar__user-av--guard' : '')}" aria-hidden="true">
+            ${u.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
+          </span>
+          <span class="sidebar__user-meta">
+            <span class="sidebar__user-name">${u.name}</span>
+            <span class="sidebar__user-role">${u.role === 'admin' ? 'Society admin' : 'Security'}</span>
+          </span>
+        </button>
+      </div>
+    `);
+  }
+
+  renderAppbar(activeTitle) {
+    const soc = store.data.society;
     const worst = store.data.pods
       .map((p) => store.podStatus(p))
       .sort((a, b) => ({ online: 0, stale: 1, offline: 2, unknown: 2 }[b.key] - { online: 0, stale: 1, offline: 2, unknown: 2 }[a.key]))[0];
@@ -232,61 +302,31 @@ class App {
 
     this.appbar.innerHTML = render(html`
       <div class="appbar__left">
-        <button type="button" class="brand" data-action="goto" data-view="overview" aria-label="Tuckit dashboard home"
-                style="background:none;border:none;cursor:pointer;padding:0">
-          <span class="brand__mark" aria-hidden="true">T</span>
-          <span class="brand__name">Tuckit</span>
+        <button type="button" class="sidebar-toggle-btn" data-action="toggle-sidebar" aria-label="Toggle navigation menu">
+          ${raw(icon('menu', 16))}
         </button>
+        <span class="appbar__title">${esc(activeTitle)}</span>
         <div class="society">
           <span class="society__name" title="${raw(esc(soc.address))}">${soc.name}</span>
           <span class="society__meta t-meta">${store.data.pods.length} pods</span>
         </div>
       </div>
 
+      <div class="appbar__center">
+        <button type="button" class="appbar__search-btn" data-action="open-search" title="Search (press / )" aria-label="Search dashboard">
+          <span class="appbar__search-left">
+            ${raw(icon('search', 14))}
+            <span class="appbar__search-placeholder">Search...</span>
+          </span>
+          <kbd class="appbar__kbd">/</kbd>
+        </button>
+      </div>
+
       <div class="appbar__right">
         <span class="sync ${raw(syncClass)}" title="${raw(esc(`Checked ${dateTime(Date.now())}`))}">
           <span class="sync__dot"></span><span class="sync__text">${syncText}</span>
         </span>
-        <button type="button" class="btn btn--ghost btn--sm" data-action="open-search"
-                title="Search (press / )" aria-label="Search">
-          ${raw(icon('search', 15))}<span class="sync__text">Search</span>
-        </button>
-        <button type="button" class="whoami" data-action="open-identity" aria-label="Switch signed-in user">
-          <span class="whoami__av ${raw(u.role === 'guard' ? 'whoami__av--guard' : '')}" aria-hidden="true">
-            ${u.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
-          </span>
-          <span class="whoami__text">
-            <span class="whoami__name">${u.name}</span>
-            <span class="whoami__role">${u.role === 'admin' ? 'Society admin' : 'Security'}</span>
-          </span>
-        </button>
       </div>`);
-  }
-
-  renderNav(activeId) {
-    const m = store.metrics();
-    const badges = {
-      residents: m.pendingApprovals ? { n: m.pendingApprovals, tone: '' } : null,
-      /* Severity now matches reality: an out-of-service locker or a breached
-         ticket outranks a late parcel. The old build gave aging parcels the
-         red badge and open incidents a neutral grey one. */
-      tickets: m.openTickets ? { n: m.openTickets, tone: m.breachedTickets ? 'critical' : 'attention' } : null,
-      pods: m.fault ? { n: m.fault, tone: 'critical' } : null,
-      parcels: m.overdue ? { n: m.overdue, tone: 'attention' } : null,
-    };
-
-    this.nav.innerHTML = TABS
-      .filter((t) => !t.perm || store.can(t.perm))
-      .map((t) => {
-        const b = badges[t.id];
-        return `<button type="button" class="nav__tab" role="tab" id="tab-${t.id}"
-                  aria-selected="${t.id === activeId}" tabindex="${t.id === activeId ? '0' : '-1'}"
-                  data-action="goto" data-view="${t.id}">
-                  <span>${esc(t.label)}</span>
-                  ${b ? `<span class="nav__count${b.tone ? ` nav__count--${b.tone}` : ''}"
-                          aria-label="${b.n} needing attention">${b.n}</span>` : ''}
-                </button>`;
-      }).join('');
   }
 
   /* ---------------------------------------------------------- live search */

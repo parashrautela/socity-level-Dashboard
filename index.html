@@ -19,19 +19,16 @@
 
   <a href="#main" class="sr-only">Skip to the main content</a>
 
-  <!-- Chrome is rendered by app.js so it can react to who is signed in and
-       which pods are reporting. -->
-  <header class="appbar" id="appbar" role="banner"></header>
+  <div class="app-layout">
+    <!-- Left Sidebar with primary tabs -->
+    <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main Navigation"></aside>
+    <div class="sidebar__backdrop" id="sidebar-backdrop" data-action="toggle-sidebar" aria-hidden="true"></div>
 
-  <!--
-    A real tablist. The audited build used <a onclick> with no href for every
-    nav item, which is not focusable in any browser — the entire primary
-    navigation was unreachable by keyboard, and screen readers announced seven
-    unlabelled links rather than a set of tabs.
-  -->
-  <nav class="nav" id="nav" role="tablist" aria-label="Dashboard sections"></nav>
-
-  <main class="main" id="main" role="main" tabindex="-1"></main>
+    <div class="app-main">
+      <header class="appbar" id="appbar" role="banner"></header>
+      <main class="main" id="main" role="main" tabindex="-1"></main>
+    </div>
+  </div>
 
   <!-- Toasts. aria-live so an action's outcome is announced, not just shown. -->
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
