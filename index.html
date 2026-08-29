@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Tuckit — Society Dashboard</title>
+  <meta name="description" content="Pod, parcel and resident management for a residential society running Tuckit smart lockers.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/components.css">
+</head>
+<body>
+
+  <a href="#main" class="sr-only">Skip to the main content</a>
+
+  <!-- Chrome is rendered by app.js so it can react to who is signed in and
+       which pods are reporting. -->
+  <header class="appbar" id="appbar" role="banner"></header>
+
+  <!--
+    A real tablist. The audited build used <a onclick> with no href for every
+    nav item, which is not focusable in any browser — the entire primary
+    navigation was unreachable by keyboard, and screen readers announced seven
+    unlabelled links rather than a set of tabs.
+  -->
+  <nav class="nav" id="nav" role="tablist" aria-label="Dashboard sections"></nav>
+
+  <main class="main" id="main" role="main" tabindex="-1"></main>
+
+  <!-- Toasts. aria-live so an action's outcome is announced, not just shown. -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <noscript>
+    <div style="max-width:640px;margin:64px auto;padding:24px;border:1px solid #e3e1d9;border-radius:10px;background:#fff">
+      <h1 style="font-size:20px;margin-bottom:8px">This dashboard needs JavaScript</h1>
+      <p>The Tuckit society dashboard reads live pod status, so it can’t run without JavaScript enabled.
+         If you need to open a locker right now, call the Tuckit support line on the sticker inside the pod door.</p>
+    </div>
+  </noscript>
+
+  <script type="module" src="scripts/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "tuckit-society-dashboard",
+  "version": "2.0.0",
+  "description": "Tuckit Society Dashboard — pod, parcel and resident management for a residential society",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "serve . -l 3100"
+  },
+  "devDependencies": {
+    "serve": "^14.2.1"
+  }
+}

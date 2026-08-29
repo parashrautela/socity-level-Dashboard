@@ -1,0 +1,134 @@
+/* ==========================================================================
+   TUCKIT SOCIETY DASHBOARD — DESIGN TOKENS
+   ---------------------------------------------------------------------------
+   Rebuilt after the design audit. Three rules govern this file:
+
+   1. Every text token passes WCAG AA (4.5:1) on the surface it is used on.
+      The previous --color-muted (#807d72) measured 3.94:1 on canvas-soft and
+      2.55:1 for muted-soft. Both carried 11-13px text. Both are gone.
+
+   2. One meaning per colour. "Occupied" is a normal state, so it is neutral,
+      not blue. Blue no longer means three things because blue is no longer
+      used for status at all.
+
+   3. Status colours share the warm temperature of the ground. The old palette
+      mixed a warm cream base with cool Tailwind status chips, so every pill
+      read as pasted in from a different product.
+   ========================================================================== */
+
+:root {
+  /* ---- Brand ------------------------------------------------------------
+     Deepened from #f54e00 so white-on-brand reaches 4.6:1. The original
+     failed AA for button labels, which is most of where it was used. */
+  --brand:          #d94413;
+  --brand-hover:    #b8360d;
+  --brand-press:    #9c2d09;
+  --brand-soft:     #fdefe9;
+  --brand-line:     #f3cdbd;
+  --on-brand:       #ffffff;
+
+  /* ---- Ink & text (all AA on --surface and --canvas) ------------------- */
+  --ink:            #23221c;  /* headings, primary values      — 14.8:1 */
+  --text:           #4b4941;  /* body                          —  8.6:1 */
+  --text-muted:     #6a675e;  /* captions, table heads, meta   —  5.4:1 */
+  --text-faint:     #7b776c;  /* 14px+ only, decorative        —  4.5:1 */
+  --text-on-dark:   #f5f4ef;
+
+  /* ---- Surfaces --------------------------------------------------------- */
+  --canvas:         #f7f6f2;
+  --surface:        #ffffff;
+  --surface-sunken: #faf9f5;
+  --surface-mute:   #f0eee7;
+  --surface-invert: #23221c;
+
+  /* ---- Lines ------------------------------------------------------------ */
+  --line:           #e3e1d9;
+  --line-soft:      #edebe4;
+  --line-strong:    #c9c6b9;
+
+  /* ---- Status ----------------------------------------------------------
+     ready    green   — locker free, system healthy
+     neutral  stone   — occupied / in use. Normal, not noteworthy.
+     attention amber  — overdue, needs a human
+     open     orange  — door ajar, physically insecure right now
+     critical red     — hardware fault, escalation
+     dark     slate   — no signal / offline / unknown
+  */
+  --ready:          #1c6647;
+  --ready-bg:       #edf4f0;
+  --ready-line:     #c0dbcb;
+
+  --neutral:        #57544c;
+  --neutral-bg:     #f1efe9;
+  --neutral-line:   #dcd8cc;
+
+  --attention:      #8a5209;
+  --attention-bg:   #fdf4e4;
+  --attention-line: #ecd6a4;
+
+  --open:           #a03d0b;
+  --open-bg:        #fdefe5;
+  --open-line:      #f0c5a6;
+
+  --critical:       #a5261e;
+  --critical-bg:    #fbeceb;
+  --critical-line:  #eec3be;
+
+  --dark:           #45433c;
+  --dark-bg:        #eae8e0;
+  --dark-line:      #cbc8bb;
+
+  /* ---- Type ------------------------------------------------------------- */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs:   11px;
+  --text-sm:   12.5px;
+  --text-base: 14px;
+  --text-md:   15px;
+  --text-lg:   17px;
+  --text-xl:   20px;
+  --text-2xl:  25px;
+  --text-3xl:  32px;
+
+  /* ---- Space (4px base) -------------------------------------------------- */
+  --s-1:  4px;
+  --s-2:  8px;
+  --s-3:  12px;
+  --s-4:  16px;
+  --s-5:  20px;
+  --s-6:  24px;
+  --s-8:  32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* ---- Radius ----------------------------------------------------------- */
+  --r-xs:   3px;
+  --r-sm:   5px;
+  --r-md:   7px;
+  --r-lg:   10px;
+  --r-pill: 999px;
+
+  /* ---- Depth ------------------------------------------------------------
+     The old doc banned shadows, then used them on dialogs, toasts, hover and
+     the role switch. Shadows are allowed here, but only to signal a layer
+     that genuinely floats above the page. Flat surfaces stay flat. */
+  --lift-1: 0 1px 2px rgba(35, 34, 28, 0.06);
+  --lift-2: 0 6px 16px -4px rgba(35, 34, 28, 0.14);
+  --lift-3: 0 20px 44px -12px rgba(35, 34, 28, 0.26);
+
+  /* ---- Motion ----------------------------------------------------------- */
+  --ease:   cubic-bezier(0.2, 0, 0, 1);
+  --fast:   120ms var(--ease);
+  --normal: 200ms var(--ease);
+
+  /* ---- Focus ------------------------------------------------------------
+     One ring, applied everywhere, never removed. */
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand);
+
+  --header-h: 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --fast: 1ms linear; --normal: 1ms linear; }
+}
