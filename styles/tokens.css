@@ -123,8 +123,8 @@
   --normal: 200ms var(--ease);
 
   /* ---- Focus ------------------------------------------------------------
-     One ring, applied everywhere, never removed. */
-  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand);
+     Subtle, accessible focus ring that blends harmoniously without jarring colors. */
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px rgba(35, 34, 28, 0.22);
 
   --header-h: 56px;
 }

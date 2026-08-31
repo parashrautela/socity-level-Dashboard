@@ -253,7 +253,7 @@
 .field__hint  { font-size: var(--text-xs); color: var(--text-muted); }
 .field__error { font-size: var(--text-xs); color: var(--critical); font-weight: 500; display: none; }
 .field.has-error .field__error { display: block; }
-.field.has-error .input, .field.has-error .select { border-color: var(--critical); }
+.field.has-error .input, .field.has-error .select, .field.has-error .textarea { border-color: var(--critical); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
 @media (max-width: 560px) { .field-row { grid-template-columns: 1fr; gap: 0; } }
 
@@ -266,10 +266,23 @@
   border-radius: var(--r-md);
   padding: 8px 11px;
   min-height: 38px;
-  transition: border-color var(--fast);
+  transition: border-color var(--fast), box-shadow var(--fast), background-color var(--fast);
 }
 .input::placeholder, .textarea::placeholder { color: var(--text-faint); }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--ink); }
+
+.input:focus, .select:focus, .textarea:focus,
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(35, 34, 28, 0.08);
+}
+
+.field.has-error .input:focus, .field.has-error .select:focus, .field.has-error .textarea:focus,
+.field.has-error .input:focus-visible, .field.has-error .select:focus-visible, .field.has-error .textarea:focus-visible {
+  border-color: var(--critical);
+  box-shadow: 0 0 0 3px rgba(184, 44, 44, 0.12);
+}
 .textarea { resize: vertical; min-height: 88px; line-height: 1.5; }
 .select { appearance: none; padding-right: 30px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236a675e' stroke-width='3'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
