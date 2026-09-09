@@ -1,0 +1,713 @@
+/* ==========================================================================
+   TUCKIT SOCIETY DASHBOARD — LOGIN PAGE STYLES
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap');
+
+:root {
+  /* Tuckit Core Brand Palette */
+  --brand-primary:      #2E4034; /* Deep, trustworthy society green */
+  --brand-primary-hover:#223127;
+  --brand-primary-active:#18221c;
+  --brand-accent:       #d94413; /* Tuckit terracotta orange accent */
+  --brand-accent-hover: #b8360d;
+  --brand-accent-soft:  #fdefe9;
+
+  /* Surfaces & Backgrounds */
+  --canvas-bg:          #F2EFEB;
+  --card-bg:            #F7F6F2;
+  --input-bg:           #F0EFEA;
+  --input-bg-focus:     #FFFFFF;
+  --surface-white:      #FFFFFF;
+  
+  /* Text & Ink (All WCAG AA Compliant) */
+  --ink-primary:        #23221C;
+  --text-body:          #4B4941;
+  --text-muted:         #6A675E;
+  --text-faint:         #8F8B80;
+  
+  /* Borders & Focus */
+  --border-subtle:      #E6E4DC;
+  --border-input:       transparent;
+  --border-input-focus: #2E4034;
+  --focus-ring:         0 0 0 3px rgba(46, 64, 52, 0.18);
+  
+  /* Typography */
+  --font-serif:         'Playfair Display', 'Fraunces', Georgia, serif;
+  --font-sans:          'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  
+  /* Radii & Shadows */
+  --radius-card:        24px;
+  --radius-field:       10px;
+  --radius-button:      10px;
+  --radius-badge:       999px;
+  
+  --shadow-floating:    0 24px 64px -12px rgba(35, 34, 28, 0.16), 0 10px 24px -6px rgba(35, 34, 28, 0.08);
+  --shadow-input-focus: 0 2px 8px rgba(35, 34, 28, 0.06);
+  --shadow-btn-hover:   0 6px 18px -4px rgba(46, 64, 52, 0.35);
+  
+  /* Transitions */
+  --ease-spring:        cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-fast:    150ms var(--ease-spring);
+  --transition-smooth:  240ms var(--ease-spring);
+}
+
+/* Reset & Base Setup */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100%;
+  width: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--canvas-bg);
+  color: var(--text-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 20px;
+  position: relative;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Ambient Background Canvas with subtle pattern and mesh glow */
+.login-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: 
+    radial-gradient(circle at 15% 20%, rgba(217, 68, 19, 0.05) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(46, 64, 52, 0.08) 0%, transparent 50%),
+    linear-gradient(135deg, #F4F1EC 0%, #EAE6DF 100%);
+}
+
+.login-backdrop__pattern {
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background-image: radial-gradient(#6A675E 0.75px, transparent 0.75px);
+  background-size: 24px 24px;
+}
+
+/* Split-Card Container */
+.login-wrapper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1020px;
+  background: var(--card-bg);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-floating);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  display: grid;
+  grid-template-columns: 1.05fr 1.15fr;
+  min-height: 640px;
+  overflow: hidden;
+  animation: cardFadeUp 0.6s var(--ease-spring) both;
+}
+
+@keyframes cardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   LEFT PANEL — Animated Ambient Glowing Ribbon & Matrix Grid
+   ========================================================================== */
+
+.brand-panel {
+  position: relative;
+  height: 100%;
+  min-height: 100%;
+  background-color: #0d111a;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 36px;
+}
+
+.brand-panel__canvas-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 0;
+  background: #0d111a;
+}
+
+.brand-panel__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Authentic LED / micro-dot matrix texture matching reference */
+.brand-panel__grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: 
+    linear-gradient(rgba(0, 0, 0, 0.42) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.42) 1px, transparent 1px),
+    radial-gradient(circle at 1.5px 1.5px, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 3px 3px, 3px 3px, 3px 3px;
+  opacity: 0.92;
+  mix-blend-mode: overlay;
+}
+
+/* Subtle edge vignette and depth glow */
+.brand-panel__vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(10, 13, 20, 0.65) 100%),
+              linear-gradient(180deg, rgba(13, 17, 26, 0.4) 0%, transparent 30%, transparent 70%, rgba(13, 17, 26, 0.7) 100%);
+}
+
+.brand-panel__badge {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(18, 24, 38, 0.65);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-badge);
+  font-size: 12px;
+  font-weight: 600;
+  color: #FAF9F5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.brand-panel__badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #2BA055;
+  box-shadow: 0 0 0 3px rgba(43, 160, 85, 0.25);
+  animation: pulseDot 2.4s infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.85); }
+}
+
+.brand-panel__caption {
+  position: relative;
+  z-index: 2;
+  color: #FFFFFF;
+}
+
+.brand-panel__quote {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #FAF9F5;
+  margin-bottom: 8px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.brand-panel__meta {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ==========================================================================
+   RIGHT PANEL — Form Container & Navigation
+   ========================================================================== */
+
+.form-panel {
+  background-color: var(--card-bg);
+  padding: 48px 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+/* Top Back Navigation */
+.form-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+  padding: 6px 10px;
+  margin-left: -10px;
+  border-radius: 6px;
+  transition: color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.back-link svg {
+  transition: transform var(--transition-fast);
+}
+
+.back-link:hover {
+  color: var(--ink-primary);
+  background-color: rgba(0, 0, 0, 0.04);
+}
+
+.back-link:hover svg {
+  transform: translateX(-3px);
+}
+
+.back-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Heading & Eyebrow Block */
+.form-panel__intro {
+  margin-bottom: 30px;
+}
+
+.login-eyebrow {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-accent);
+  margin-bottom: 8px;
+}
+
+.login-heading {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  line-height: 1.18;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: -0.02em;
+}
+
+/* Form Styles */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.form-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: 0.01em;
+}
+
+.forgot-link {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.forgot-link:hover {
+  color: var(--brand-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.forgot-link:focus-visible {
+  outline: none;
+  border-radius: 3px;
+  box-shadow: var(--focus-ring);
+}
+
+/* Input Fields (Borderless aesthetic with no harsh outlines) */
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background-color: var(--input-bg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-field);
+  transition: background-color var(--transition-fast);
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.form-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px 0 44px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--ink-primary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-field);
+  outline: none;
+  box-shadow: none;
+  transition: color var(--transition-fast);
+}
+
+.form-input:focus,
+.form-input:active {
+  outline: none;
+  box-shadow: none;
+}
+
+.form-input::placeholder {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.input-wrapper:hover {
+  background-color: #ECEAE4;
+}
+
+.input-wrapper:focus-within,
+.input-wrapper:active {
+  background-color: #ECEAE4;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Password Toggle Button */
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.password-toggle-btn:hover {
+  color: var(--ink-primary);
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.password-toggle-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Primary Log In Button (Tuckit Brand Orange) */
+.btn-submit {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  background-color: var(--brand-accent); /* #d94413 brand orange */
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  border: none;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 2px 8px rgba(217, 68, 19, 0.28);
+  transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.btn-submit:hover {
+  background-color: var(--brand-accent-hover); /* #b8360d */
+  box-shadow: 0 6px 18px -3px rgba(217, 68, 19, 0.42);
+  transform: translateY(-1px);
+}
+
+.btn-submit:active {
+  background-color: #9c2d09;
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(217, 68, 19, 0.25);
+}
+
+.btn-submit:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--brand-accent);
+}
+
+.btn-submit.is-loading {
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+  display: none;
+}
+
+.btn-submit.is-loading .spinner {
+  display: inline-block;
+}
+
+.btn-submit.is-loading .btn-text {
+  opacity: 0.85;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Sign Up Helper Prompt */
+.signup-prompt {
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  margin-top: -4px;
+}
+
+.accent-link {
+  color: var(--brand-accent);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--transition-fast), text-decoration var(--transition-fast);
+}
+
+.accent-link:hover {
+  color: var(--brand-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.accent-link:focus-visible {
+  outline: none;
+  border-radius: 3px;
+  box-shadow: var(--focus-ring);
+}
+
+/* Quick Demo Switcher Strip */
+.demo-accounts {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background-color: rgba(230, 228, 220, 0.45);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-accounts__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.demo-pills {
+  display: flex;
+  gap: 8px;
+}
+
+.demo-pill-btn {
+  flex: 1;
+  padding: 6px 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.demo-pill-btn:hover {
+  border-color: var(--brand-primary);
+  background-color: #FAF9F5;
+  transform: translateY(-0.5px);
+}
+
+.demo-pill-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+
+
+/* Toast/Alert Message */
+.login-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(30px);
+  background-color: var(--ink-primary);
+  color: #FAF9F5;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.3s var(--ease-spring), opacity 0.3s ease;
+  z-index: 100;
+}
+
+.login-toast.is-active {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.login-toast--error {
+  background-color: #A5261E;
+}
+
+.login-toast--success {
+  background-color: #1C6647;
+}
+
+/* ==========================================================================
+   RESPONSIVENESS
+   ========================================================================== */
+
+@media (max-width: 920px) {
+  body {
+    padding: 20px 14px;
+  }
+
+  .login-wrapper {
+    grid-template-columns: 1fr;
+    max-width: 520px;
+    min-height: auto;
+  }
+
+  .brand-panel {
+    height: 240px;
+    min-height: 240px;
+    padding: 24px;
+  }
+
+  .brand-panel__image {
+    object-position: center 40%;
+  }
+
+  .brand-panel__caption {
+    display: none; /* Keep clean and uncluttered on mobile banner */
+  }
+
+  .form-panel {
+    padding: 36px 28px;
+  }
+
+  .login-heading {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 440px) {
+  body {
+    padding: 12px 8px;
+  }
+
+  .brand-panel {
+    height: 200px;
+    min-height: 200px;
+    padding: 18px;
+  }
+
+  .form-panel {
+    padding: 28px 18px;
+  }
+
+  .login-heading {
+    font-size: 23px;
+  }
+
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

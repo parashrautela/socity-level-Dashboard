@@ -1401,7 +1401,8 @@ export function openIdentityFlow() {
             <span class="pill pill--neutral">${esc(u.role === 'admin' ? 'Society admin' : 'Security')}</span>
           </button>`).join(''))}
       </div>`,
-    footer: `<button type="button" class="btn btn--secondary" data-close>Close</button>`,
+    footer: `<a href="login.html" class="btn btn--secondary">Go to Login page</a>
+             <button type="button" class="btn btn--secondary" data-close>Close</button>`,
     onMount: (ctx) => {
       $$('[data-user]', ctx.dialog).forEach((el) => el.addEventListener('click', () => {
         store.signInAs(el.dataset.user);
