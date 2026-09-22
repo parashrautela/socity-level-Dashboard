@@ -38,7 +38,9 @@ export function renderPods(routeId, query) {
       title: pod.name,
       sub: `${pod.location} · ${pod.code}`,
       actions: [
-        btn({ label: 'Open a locker', action: 'open-unlock', tone: 'primary', iconName: 'unlock', data: { pod: pod.id } }),
+        store.can('pods.unlock')
+          ? btn({ label: 'Open a locker', action: 'open-unlock', tone: 'primary', iconName: 'unlock', data: { pod: pod.id } })
+          : '',
         store.can('reports.export')
           ? btn({ label: 'Export lockers', action: 'export-lockers', iconName: 'download', data: { pod: pod.id } })
           : '',
@@ -63,7 +65,9 @@ export function renderPods(routeId, query) {
       text: status.key === 'stale'
         ? 'Everything below is the last known state, not live. Give it a few minutes before acting on it.'
         : 'This pod is not reachable. Lockers may be unusable and couriers may be turning up to a dead unit. Everything below is the last known state.',
-      actions: [btn({ label: 'Report it', action: 'open-new-ticket', tone: 'secondary', data: { pod: pod.id, type: 'hardware', severity: 'high' } })],
+      actions: store.can('tickets.create')
+        ? [btn({ label: 'Report it', action: 'open-new-ticket', tone: 'secondary', data: { pod: pod.id, type: 'hardware', severity: 'high' } })]
+        : [],
     }).str ?? '') : ''}
 
     ${raw(telemetry(pod, status, counts, total, now).str ?? '')}

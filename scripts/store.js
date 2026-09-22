@@ -26,12 +26,13 @@ const SESSION_KEY = 'tuckit.society.session';
    resident directory with phone numbers, the billing figures and every staff
    member's personal contact. This is the subset. */
 const PERMISSIONS = {
-  admin: '*',
+  admin: new Set([
+    'pods.view', 'residents.directory', 'tickets.view', 'tickets.triage',
+  ]),
   guard: new Set([
     'pods.view', 'pods.unlock', 'pods.maintenance',
     'parcels.view', 'parcels.remind',
-    'tickets.view', 'tickets.create',
-    'activity.view',
+    'tickets.view', 'tickets.create', 'tickets.work',
   ]),
 };
 
@@ -221,7 +222,7 @@ class Store {
     const pickups = this.data.parcels.filter((p) => p.collectedAt && dayKey(p.collectedAt) === today).length;
 
     const pods = this.data.pods.map((p) => this.podStatus(p, now));
-    const openTickets = this.data.tickets.filter((t) => t.status === 'open' || t.status === 'in_progress');
+    const openTickets = this.data.tickets.filter((t) => !['closed', 'resolved'].includes(t.status));
     const breachedTickets = openTickets.filter((t) => toDate(t.slaDueAt).getTime() < now);
 
     return {
@@ -296,7 +297,7 @@ class Store {
   /** Ticket rows with a live SLA position. */
   ticketViews(now = Date.now()) {
     return this.data.tickets.map((t) => {
-      const open = t.status === 'open' || t.status === 'in_progress';
+      const open = !['closed', 'resolved'].includes(t.status);
       const dueMs = toDate(t.slaDueAt).getTime();
       return {
         ...t,
@@ -935,11 +936,15 @@ class Store {
   }
 
   assignTicket(ticketId, userId) {
-    if (!this.can('tickets.resolve')) return { ok: false, error: 'You don’t have permission to do that.' };
+    if (!this.can('tickets.triage')) return { ok: false, error: 'You don’t have permission to route requests.' };
     const t = this.ticket(ticketId);
-    if (!t) return { ok: false };
-    t.assigneeId = userId || null;
-    if (userId && t.status === 'open') t.status = 'in_progress';
+    const assignee = this.userById(userId);
+    if (!t) return { ok: false, error: 'That request no longer exists.' };
+    if (!assignee || assignee.role !== 'guard' || assignee.status === 'revoked') {
+      return { ok: false, error: 'Choose an active security guard.' };
+    }
+    t.assigneeId = userId;
+    if (t.status === 'open') t.status = 'assigned';
     this.log({
       kind: 'ticket', summary: userId ? `${t.id} assigned to ${this.userName(userId)}` : `${t.id} unassigned`,
       subject: t.id, detail: t.title, podId: t.podId, compartmentId: t.compartmentId,
@@ -948,15 +953,32 @@ class Store {
     return { ok: true };
   }
 
-  resolveTicket(ticketId, note) {
-    if (!this.can('tickets.resolve')) return { ok: false, error: 'You don’t have permission to do that.' };
+  acceptTicket(ticketId) {
+    if (!this.can('tickets.work')) return { ok: false, error: 'You don’t have permission to work on requests.' };
     const t = this.ticket(ticketId);
-    if (!t) return { ok: false };
-    const before = { status: t.status, resolvedAt: t.resolvedAt, resolvedById: t.resolvedById };
+    if (!t) return { ok: false, error: 'That request no longer exists.' };
+    if (t.assigneeId !== this.user.id) return { ok: false, error: 'This request is assigned to another guard.' };
+    if (t.status !== 'assigned') return { ok: false, error: 'This request has already been accepted or closed.' };
+    t.status = 'in_progress';
+    t.acceptedAt = new Date().toISOString();
+    this.log({ kind: 'ticket', summary: `${t.id} accepted by guard`, subject: t.id,
+      detail: 'Guard is on the way to inspect the reported pod or locker.', podId: t.podId, compartmentId: t.compartmentId });
+    this.commit('ticket');
+    return { ok: true };
+  }
+
+  resolveTicket(ticketId, { note, beforePhoto = '', afterPhoto = '' } = {}) {
+    if (!this.can('tickets.work')) return { ok: false, error: 'You don’t have permission to complete requests.' };
+    const t = this.ticket(ticketId);
+    if (!t) return { ok: false, error: 'That request no longer exists.' };
+    if (t.assigneeId !== this.user.id) return { ok: false, error: 'Accept this request before marking it resolved.' };
+    if (t.status !== 'in_progress') return { ok: false, error: 'Only an in-progress request can be resolved.' };
+    const before = { status: t.status, resolvedAt: t.resolvedAt, resolvedById: t.resolvedById, resolution: t.resolution };
 
     t.status = 'resolved';
     t.resolvedAt = new Date().toISOString();
     t.resolvedById = this.user.id;
+    t.resolution = { note: note.trim(), beforePhoto, afterPhoto, at: t.resolvedAt, byId: this.user.id };
     if (note && note.trim()) t.notes.push({ at: t.resolvedAt, byId: this.user.id, text: note.trim() });
 
     /* Closing a hardware ticket puts the locker back in service. */
@@ -970,12 +992,28 @@ class Store {
       if (note && note.trim()) t.notes.pop();
     });
 
+    this.log({ kind: 'ticket', summary: `${t.id} resolved by guard`, subject: t.id,
+      detail: note || 'Resolution evidence submitted.', podId: t.podId, compartmentId: t.compartmentId, tone: 'ready' });
+    this.commit('ticket');
+    return { ok: true };
+  }
+
+  closeTicket(ticketId, reason = '') {
+    if (!this.can('tickets.triage')) return { ok: false, error: 'You don’t have permission to close requests.' };
+    const t = this.ticket(ticketId);
+    if (!t) return { ok: false, error: 'That request no longer exists.' };
+    t.status = 'closed';
+    t.closedAt = new Date().toISOString();
+    t.closedById = this.user.id;
+    t.closedReason = reason.trim();
+    this.log({ kind: 'ticket', summary: `${t.id} closed by admin`, subject: t.id,
+      detail: t.closedReason || 'Closed after reviewing the request.', podId: t.podId, compartmentId: t.compartmentId, tone: 'neutral' });
     this.commit('ticket');
     return { ok: true };
   }
 
   reopenTicket(ticketId, reason) {
-    if (!this.can('tickets.resolve')) return { ok: false, error: 'You don’t have permission to do that.' };
+    if (!this.can('tickets.triage')) return { ok: false, error: 'You don’t have permission to reopen requests.' };
     const t = this.ticket(ticketId);
     if (!t) return { ok: false };
     t.status = 'in_progress';
@@ -988,7 +1026,7 @@ class Store {
   }
 
   escalateTicket(ticketId, reasonNote) {
-    if (!this.can('tickets.resolve')) return { ok: false, error: 'You don’t have permission to do that.' };
+    if (!this.can('tickets.work')) return { ok: false, error: 'You don’t have permission to escalate requests.' };
     const t = this.ticket(ticketId);
     if (!t) return { ok: false };
     if (!reasonNote || !reasonNote.trim()) return { ok: false, error: 'Say what Tuckit needs to do. This goes to their queue.' };

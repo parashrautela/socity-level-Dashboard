@@ -23,10 +23,12 @@ export const LOCKER_STATE = {
 };
 
 export const TICKET_STATUS = {
-  open:        { label: 'Open',        tone: 'attention' },
+  open:        { label: 'Needs review', tone: 'attention' },
+  assigned:    { label: 'Sent to guard', tone: 'attention' },
   in_progress: { label: 'In progress', tone: 'neutral' },
   escalated:   { label: 'With Tuckit', tone: 'critical' },
-  resolved:    { label: 'Resolved',    tone: 'ready' },
+  resolved:    { label: 'Resolved by guard', tone: 'ready' },
+  closed:      { label: 'Closed', tone: 'neutral' },
 };
 
 export const SEVERITY = {

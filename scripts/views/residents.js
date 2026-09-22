@@ -20,7 +20,7 @@ import { pageHead, panel, card, table, btn, pill, empty } from '../ui/components
 export function renderResidents(_id, query) {
   if (!store.can('residents.directory')) {
     return html`
-      ${pageHead({ title: 'Residents & access' })}
+      ${pageHead({ title: 'People' })}
       ${empty({
         iconName: 'shield',
         title: 'Not part of your access',
@@ -43,18 +43,9 @@ export function renderResidents(_id, query) {
 
   return html`
     ${pageHead({
-      title: 'Residents & access',
-      sub: `${all.filter((r) => r.status === 'active').length} active accounts across ${store.data.society.totalFlats} flats.`,
-      actions: [
-        btn({ label: 'Import a list', action: 'open-import', iconName: 'upload' }),
-        btn({ label: 'Add a resident', action: 'open-add-resident', tone: 'primary', iconName: 'plus' }),
-        store.can('reports.export') ? btn({ label: 'Export', action: 'export-residents', iconName: 'download' }) : '',
-      ].filter(Boolean),
+      title: 'People',
+      sub: `${all.filter((r) => r.status === 'active').length} active residents across ${store.data.society.totalFlats} flats. This directory is view-only.`,
     })}
-
-    ${pending.length ? raw(approvalQueue(pending, now).str ?? '') : ''}
-
-    ${rejected.length ? raw(rejectedList(rejected, query).str ?? '') : ''}
 
     ${panel({
       barLeft: raw(`
@@ -81,7 +72,7 @@ export function renderResidents(_id, query) {
         columns: [
           { label: 'Resident' }, { label: 'Flat' }, { label: 'Phone' },
           { label: 'With Tuckit since' }, { label: 'Deliveries' },
-          { label: 'In a locker now' }, { label: '', align: 'end' },
+          { label: 'In a locker now' },
         ],
         rows,
         emptyState: q || tower !== 'all'
@@ -108,17 +99,6 @@ export function renderResidents(_id, query) {
               ${r.activeParcels
                 ? pill(`${r.activeParcels} in a locker`, r.overdueParcels ? 'attention' : 'neutral', r.overdueParcels ? '!' : '●')
                 : raw('<span class="t-meta">none</span>')}
-            </td>
-            <td class="cell-end">
-              ${r.status === 'active'
-                ? raw(`<div class="btn-group" style="justify-content:flex-end">
-                    ${btn({ label: 'Edit', action: 'open-edit-resident', iconName: 'edit', data: { id: r.id } }).str}
-                    ${btn({ label: 'Deactivate', action: 'open-deactivate', tone: 'danger-quiet', data: { id: r.id } }).str}
-                  </div>`)
-                : raw(`<div class="stack g-1" style="align-items:flex-end">
-                    <span class="t-meta">${esc(reasonLabel(r.deactivatedReason))} · ${esc(ago(r.deactivatedAt))}</span>
-                    ${btn({ label: 'Reactivate', action: 'reactivate', data: { id: r.id } }).str}
-                  </div>`)}
             </td>
           </tr>`,
       }),

@@ -845,14 +845,15 @@ export function openNewTicketFlow({ pod = null, comp = null, type = 'hardware', 
 export function openTicketFlow(ticketId) {
   const t = store.ticketViews().find((x) => x.id === ticketId);
   if (!t) return toast('That ticket no longer exists.', 'error');
-  const canAct = store.can('tickets.resolve');
-  const staff = store.data.users.filter((u) => u.status !== 'revoked');
+  const canTriage = store.can('tickets.triage');
+  const canWork = store.can('tickets.work') && t.assigneeId === store.user.id;
+  const guards = store.data.users.filter((u) => u.role === 'guard' && u.status !== 'revoked');
 
   openModal({
     wide: true,
     form: false,
     title: t.title,
-    sub: `${t.id} · ${t.typeLabel} · raised by ${t.raisedByName} ${ago(t.raisedAt)}`,
+    sub: `${t.id} · ${t.typeLabel} · reported by ${t.raisedByName} ${ago(t.raisedAt)}`,
     body: html`
       <div class="row g-2 wrap" style="margin-bottom:var(--s-4)">
         ${pill(TICKET_STATUS[t.status].label, TICKET_STATUS[t.status].tone)}
@@ -863,14 +864,27 @@ export function openTicketFlow(ticketId) {
 
       <p class="t-body" style="margin-bottom:var(--s-5)">${t.description}</p>
 
-      ${canAct ? html`
+      ${canTriage && t.status === 'open' ? html`
         <div class="field" data-field="assignee">
-          <label class="field__label" for="tAssignee">Who’s looking after this</label>
+          <label class="field__label" for="tAssignee">Send this request to a guard</label>
+          <span class="field__hint">The guard receives a task notification with the pod, locker and resident report.</span>
           <select class="select" id="tAssignee">
-            <option value="">Nobody yet</option>
-            ${raw(staff.map((u) => `<option value="${esc(u.id)}"${u.id === t.assigneeId ? ' selected' : ''}>${esc(u.name)} — ${esc(u.title)}</option>`).join(''))}
+            <option value="">Choose a guard</option>
+            ${raw(guards.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} — ${esc(u.title)}</option>`).join(''))}
           </select>
+          <span class="field__error"></span>
         </div>` : ''}
+
+      ${t.assigneeName ? html`<div class="tile-box" style="margin-bottom:var(--s-5)">
+        <span class="t-label">Task owner</span>
+        <p class="t-body" style="margin-top:4px"><b>${t.assigneeName}</b>${t.acceptedAt ? ` accepted ${ago(t.acceptedAt)}` : ' has not accepted this task yet.'}</p>
+      </div>` : ''}
+
+      ${t.resolution ? html`<div class="resolution-evidence" style="margin-bottom:var(--s-5)">
+        <span class="t-label">Guard resolution evidence</span>
+        <p class="t-body" style="margin-top:4px">${t.resolution.note || 'No resolution note added.'}</p>
+        <p class="t-meta" style="margin-top:6px">Before: ${t.resolution.beforePhoto || 'not attached'} · After: ${t.resolution.afterPhoto || 'not attached'}</p>
+      </div>` : ''}
 
       <div>
         <span class="t-label">Notes</span>
@@ -882,23 +896,15 @@ export function openTicketFlow(ticketId) {
             </div>`).join(''))
             : raw('<p class="t-sub">No notes yet.</p>')}
         </div>
-        <div class="field" style="margin-top:var(--s-3)">
+        ${(canTriage || canWork) && t.status !== 'closed' ? html`<div class="field" style="margin-top:var(--s-3)">
           <label class="sr-only" for="tNote">Add a note</label>
           <textarea class="textarea" id="tNote" rows="2" placeholder="Add a note — what you found, who you called, when the engineer is due"></textarea>
           <div class="row" style="justify-content:flex-end;margin-top:6px">
             <button type="button" class="btn btn--secondary btn--sm" data-add-note>Add note</button>
           </div>
-        </div>
+        </div>` : ''}
       </div>`,
-    footer: canAct ? `
-      <div class="row g-2 wrap" style="flex:1">
-        ${t.status === 'resolved'
-          ? `<button type="button" class="btn btn--secondary" data-reopen>Reopen</button>`
-          : `<button type="button" class="btn btn--secondary" data-escalate>Send to Tuckit</button>`}
-      </div>
-      <button type="button" class="btn btn--secondary" data-close>Close</button>
-      ${t.status !== 'resolved' ? `<button type="button" class="btn btn--primary" data-resolve>Mark resolved</button>` : ''}`
-      : `<button type="button" class="btn btn--secondary" data-close>Close</button>`,
+    footer: requestFooter(t, { canTriage, canWork }),
     onMount: (ctx) => {
       const noteBox = $('#tNote', ctx.dialog);
       const addNote = $('[data-add-note]', ctx.dialog);
@@ -909,26 +915,35 @@ export function openTicketFlow(ticketId) {
         openTicketFlow(ticketId);
       });
 
-      const assignee = $('#tAssignee', ctx.dialog);
-      if (assignee) assignee.addEventListener('change', () => {
-        store.assignTicket(ticketId, assignee.value || null);
-        toast(assignee.value ? `${t.id} assigned to ${store.userName(assignee.value)}.` : `${t.id} unassigned.`, 'success');
+      const sendToGuard = $('[data-send-to-guard]', ctx.dialog);
+      if (sendToGuard) sendToGuard.addEventListener('click', () => {
+        const assignee = $('#tAssignee', ctx.dialog);
+        if (!assignee.value) return toast('Choose the guard who should handle this request.', 'attention');
+        const res = store.assignTicket(ticketId, assignee.value);
+        if (!res.ok) return toast(res.error, 'error');
+        ctx.close();
+        toast(`Request sent to ${store.userName(assignee.value)}.`, 'success');
+      });
+
+      const accept = $('[data-accept]', ctx.dialog);
+      if (accept) accept.addEventListener('click', () => {
+        const res = store.acceptTicket(ticketId);
+        if (!res.ok) return toast(res.error, 'error');
+        ctx.close();
+        toast('Task accepted. Head to the pod and record what you find.', 'success');
       });
 
       const resolve = $('[data-resolve]', ctx.dialog);
-      if (resolve) resolve.addEventListener('click', () => {
-        const note = noteBox.value.trim();
-        if (!note) { noteBox.focus(); return toast('Add a note saying how it was resolved before closing it.', 'attention'); }
-        store.resolveTicket(ticketId, note);
-        ctx.close();
-        toast(`${t.id} resolved.${t.type === 'hardware' && t.compartmentId ? ` Locker ${t.compartmentId} is back in service.` : ''}`, 'success', { undo: true });
-      });
+      if (resolve) resolve.addEventListener('click', () => { ctx.close(); openResolveRequestFlow(ticketId); });
 
       const escalate = $('[data-escalate]', ctx.dialog);
       if (escalate) escalate.addEventListener('click', () => {
         ctx.close();
         openEscalateFlow(ticketId);
       });
+
+      const closeRequest = $('[data-close-request]', ctx.dialog);
+      if (closeRequest) closeRequest.addEventListener('click', () => { ctx.close(); openCloseRequestFlow(ticketId); });
 
       const reopen = $('[data-reopen]', ctx.dialog);
       if (reopen) reopen.addEventListener('click', () => {
@@ -950,6 +965,83 @@ export function openTicketFlow(ticketId) {
           },
         });
       });
+    },
+  });
+}
+
+function requestFooter(t, { canTriage, canWork }) {
+  const actions = [];
+  if (canTriage && t.status === 'open') actions.push('<button type="button" class="btn btn--primary" data-send-to-guard>Send to guard</button>');
+  if (canWork && t.status === 'assigned') actions.push('<button type="button" class="btn btn--primary" data-accept>Accept task</button>');
+  if (canWork && t.status === 'in_progress') {
+    actions.push('<button type="button" class="btn btn--secondary" data-escalate>Escalate to Tuckit</button>');
+    actions.push('<button type="button" class="btn btn--primary" data-resolve>Submit resolution</button>');
+  }
+  if (canTriage && t.status === 'resolved') actions.push('<button type="button" class="btn btn--primary" data-close-request>Close request</button>');
+  if (canTriage && t.status === 'open') actions.push('<button type="button" class="btn btn--secondary" data-close-request>Close as not actionable</button>');
+  if (canTriage && t.status === 'resolved') actions.push('<button type="button" class="btn btn--secondary" data-reopen>Reopen</button>');
+  return `<button type="button" class="btn btn--secondary" data-close>Back</button>${actions.join('')}`;
+}
+
+export function openResolveRequestFlow(ticketId) {
+  const t = store.ticket(ticketId);
+  if (!t) return toast('That request no longer exists.', 'error');
+  openModal({
+    title: `Resolve ${t.id}`,
+    sub: 'Add what you did and attach evidence before submitting the task.',
+    body: html`
+      <div class="banner banner--attention" style="margin-bottom:var(--s-4)">
+        <div class="banner__body">${raw(icon('alert', 16))}<div class="banner__text"><b>Photo evidence is required.</b> Capture the problem and the result so the admin can verify the work.</div></div>
+      </div>
+      <div class="field" data-field="beforePhoto"><label class="field__label" for="beforePhoto">Photo before fixing</label><input class="input" id="beforePhoto" type="file" accept="image/*" required><span class="field__error"></span></div>
+      <div class="field" data-field="note"><label class="field__label" for="resolutionNote">What did you find and do?</label><textarea class="textarea" id="resolutionNote" name="note" rows="4" required placeholder="e.g. Removed a stuck label from the latch, tested the door twice, and confirmed it opens and shuts properly."></textarea><span class="field__error"></span></div>
+      <div class="field" data-field="afterPhoto"><label class="field__label" for="afterPhoto">Photo after fixing</label><input class="input" id="afterPhoto" type="file" accept="image/*" required><span class="field__error"></span><span class="field__hint">This demo records the selected file names. A production build would upload the photos securely.</span></div>`,
+    footer: '<button type="button" class="btn btn--secondary" data-close>Cancel</button><button type="submit" class="btn btn--primary">Mark resolved</button>',
+    onSubmit: (v, ctx) => {
+      const before = $('#beforePhoto', ctx.dialog).files?.[0];
+      const after = $('#afterPhoto', ctx.dialog).files?.[0];
+      let bad = false;
+      if (!before) { ctx.error('beforePhoto', 'Attach a photo of the issue before fixing it.'); bad = true; }
+      if (!v.note?.trim()) { ctx.error('note', 'Explain what you found and what you did.'); bad = true; }
+      if (!after) { ctx.error('afterPhoto', 'Attach a photo showing the result.'); bad = true; }
+      if (bad) return false;
+      const res = store.resolveTicket(ticketId, { note: v.note, beforePhoto: before.name, afterPhoto: after.name });
+      if (!res.ok) { toast(res.error, 'error'); return false; }
+      toast(`${t.id} marked resolved. The admin can now review the evidence.`, 'success');
+      return true;
+    },
+  });
+}
+
+export function openCloseRequestFlow(ticketId) {
+  const t = store.ticket(ticketId);
+  if (!t) return toast('That request no longer exists.', 'error');
+  const resolved = t.status === 'resolved';
+  openModal({
+    title: resolved ? `Close ${t.id}` : `Close ${t.id} as not actionable`,
+    sub: resolved ? 'The guard has submitted evidence. Close this request when you are satisfied the issue is complete.' : 'This keeps the request in the history with a clear reason; it never simply disappears.',
+    body: html`
+      <div class="field" data-field="reason">
+        <label class="field__label" for="closeReason">Reason for closing</label>
+        <select class="select" id="closeReason" name="reason" required>
+          <option value="">Choose a reason</option>
+          ${resolved ? '<option value="Guard resolution verified">Guard resolution verified</option>' : ''}
+          <option value="Already fixed">Already fixed</option>
+          <option value="Duplicate request">Duplicate request</option>
+          <option value="No pod action required">No pod action required</option>
+          <option value="Invalid request">Invalid request</option>
+          <option value="Other">Other</option>
+        </select>
+        <span class="field__error"></span>
+      </div>
+      <div class="field" data-field="note"><label class="field__label" for="closeNote">Note <span class="t-meta">(optional)</span></label><textarea class="textarea" id="closeNote" name="note" rows="3" placeholder="Add useful context for the resident or future admin."></textarea></div>`,
+    footer: '<button type="button" class="btn btn--secondary" data-close>Cancel</button><button type="submit" class="btn btn--primary">Close request</button>',
+    onSubmit: (v, ctx) => {
+      if (!v.reason) return ctx.error('reason', 'Choose why this request is being closed.') ?? false;
+      const res = store.closeTicket(ticketId, [v.reason, v.note?.trim()].filter(Boolean).join(' — '));
+      if (!res.ok) { toast(res.error, 'error'); return false; }
+      toast(`${t.id} closed.`, 'success');
+      return true;
     },
   });
 }

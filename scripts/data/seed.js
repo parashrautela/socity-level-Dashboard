@@ -17,7 +17,7 @@
      source so a demo number is never mistaken for live telemetry.
    ========================================================================== */
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /* Deterministic generator. Charts must not change shape between renders. */
 function lcg(seed) {
@@ -387,6 +387,16 @@ export function createSeed(now = Date.now()) {
       resolvedAt: iso(now - 30 * HOUR), resolvedById: 'STF-03',
       description: 'A courier arrived at 15:15 without using the Tuckit agent app and left two oversized boxes on top of the pod casing. CCTV clip saved at the gate desk.',
       notes: [{ at: iso(now - 30 * HOUR), byId: 'STF-03', text: 'Boxes moved to the guard desk and handed over. Reported to the Amazon hub supervisor.' }],
+    }),
+    ticket({
+      id: 'TCK-404', type: 'hardware', typeLabel: 'Pod issue',
+      title: 'Locker B05 will not open for a resident',
+      podId: 'POD-B', compartmentId: 'B05',
+      raisedById: null, raisedByResidentId: byFlat('D-302').id,
+      raisedAt: iso(now - 8 * 60000),
+      severity: 'high', status: 'open',
+      description: 'The resident says the locker did not open after they entered their collection code. The door is closed and the parcel may still be inside.',
+      notes: [],
     }),
   ];
 

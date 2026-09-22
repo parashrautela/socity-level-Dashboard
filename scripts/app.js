@@ -36,14 +36,10 @@ import { closeModal, closeDrawer, confirmAction } from './ui/modal.js';
    open — the audited build showed every tab to everyone and then explained
    the restriction in a banner. */
 const TABS = [
-  { id: 'overview',      label: 'Overview',   perm: null },
-  { id: 'pods',          label: 'Pods',       perm: 'pods.view' },
-  { id: 'parcels',       label: 'Parcels',    perm: 'parcels.view' },
-  { id: 'residents',     label: 'Residents',  perm: 'residents.directory' },
-  { id: 'tickets',       label: 'Tickets',    perm: 'tickets.view' },
-  { id: 'announcements', label: 'Notices',    perm: 'announcements.view' },
-  { id: 'activity',      label: 'Activity',   perm: 'activity.view' },
-  { id: 'settings',      label: 'Settings',   perm: 'settings.view' },
+  { id: 'overview',  label: { admin: 'Dashboard', guard: 'Tasks' }, perm: null },
+  { id: 'pods',      label: { admin: 'Capacity', guard: 'Pods' }, perm: 'pods.view' },
+  { id: 'residents', label: { admin: 'People', guard: 'People' }, perm: 'residents.directory' },
+  { id: 'tickets',   label: { admin: 'Requests', guard: 'Requests' }, perm: 'tickets.view' },
 ];
 
 const VIEWS = {
@@ -148,6 +144,12 @@ class App {
 
       'open-new-ticket': (el, d) => flows.openNewTicketFlow({ pod: d.pod, comp: d.comp, type: d.type, severity: d.severity }),
       'open-ticket': (el, d) => flows.openTicketFlow(d.id),
+      'accept-request': (el, d) => {
+        const res = store.acceptTicket(d.id);
+        this.toast(res.ok ? 'Request accepted. Head to the pod and record what you find.' : res.error, res.ok ? 'success' : 'error');
+      },
+      'open-resolve-request': (el, d) => flows.openResolveRequestFlow(d.id),
+      'open-close-request': (el, d) => flows.openCloseRequestFlow(d.id),
 
       'open-announce': () => flows.openAnnounceFlow(),
 
@@ -197,7 +199,7 @@ class App {
 
     const renderFn = VIEWS[activeId] || renderOverview;
     this.main.innerHTML = render(renderFn(id, query));
-    document.title = `${tab.label} · Tuckit — ${store.data.society.name}`;
+    document.title = `${this.tabLabel(tab)} · Tuckit — ${store.data.society.name}`;
 
     /* Deep link into a locker: #/pods/POD-A?locker=A05 */
     if (activeId === 'pods' && query.locker && !this.lastLocker) {
@@ -266,10 +268,8 @@ class App {
   renderNav(activeId) {
     const m = store.metrics();
     const badges = {
-      residents: m.pendingApprovals ? { n: m.pendingApprovals, tone: '' } : null,
-      /* Severity now matches reality: an out-of-service locker or a breached
-         ticket outranks a late parcel. The old build gave aging parcels the
-         red badge and open incidents a neutral grey one. */
+      /* Requests are the only admin action queue; resident records themselves
+         are intentionally read-only in this redesigned experience. */
       tickets: m.openTickets ? { n: m.openTickets, tone: m.breachedTickets ? 'critical' : 'attention' } : null,
       pods: m.fault ? { n: m.fault, tone: 'critical' } : null,
       parcels: m.overdue ? { n: m.overdue, tone: 'attention' } : null,
@@ -282,12 +282,14 @@ class App {
         return `<button type="button" class="nav__tab" role="tab" id="tab-${t.id}"
                   aria-selected="${t.id === activeId}" tabindex="${t.id === activeId ? '0' : '-1'}"
                   data-action="goto" data-view="${t.id}">
-                  <span>${esc(t.label)}</span>
+                  <span>${esc(this.tabLabel(t))}</span>
                   ${b ? `<span class="nav__count${b.tone ? ` nav__count--${b.tone}` : ''}"
                           aria-label="${b.n} needing attention">${b.n}</span>` : ''}
                 </button>`;
       }).join('');
   }
+
+  tabLabel(tab) { return typeof tab.label === 'string' ? tab.label : tab.label[store.role]; }
 
   /* ---------------------------------------------------------- live search */
 

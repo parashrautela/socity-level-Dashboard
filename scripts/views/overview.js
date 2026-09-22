@@ -1,287 +1,184 @@
-/* ==========================================================================
-   OVERVIEW — triage, not a summary of the other tabs
-   ---------------------------------------------------------------------------
-   Guards get a different overview entirely. §4.8 describes their job as "view
-   status, manual unlock"; the audited build handed them a shrunk-down desktop
-   console with the full resident directory in it.
-   ========================================================================== */
+/* ===========================================================================
+   ROLE DASHBOARDS
+   Society admins monitor people, capacity and requests. Guards work tasks.
+   The two roles deliberately do not share a shrunk version of one screen.
+   ======================================================================== */
 
 import { store } from '../store.js';
 import { html, raw, esc, icon } from '../lib/dom.js';
-import { ago, duration, dateTime } from '../lib/format.js';
-import {
-  pageHead, banner, stat, card, empty, activityFeed, btn, pill, capacityBars,
-} from '../ui/components.js';
+import { ago } from '../lib/format.js';
+import { pageHead, banner, stat, card, empty, btn, pill } from '../ui/components.js';
 
-export function renderOverview() {
-  return store.isGuard ? guardConsole() : adminOverview();
+export function renderOverview(_id, query = {}) {
+  return store.isGuard ? guardConsole() : adminOverview(query);
 }
 
-/* ==========================================================================
-   ADMIN
-   ========================================================================== */
-
-function adminOverview() {
+function adminOverview(query) {
   const now = Date.now();
   const m = store.metrics(now);
-  const overdue = store.liveParcels(now).filter((p) => p.overdue);
-  const degradedPods = store.data.pods
-    .map((p) => ({ pod: p, status: store.podStatus(p, now) }))
-    .filter((x) => x.status.key !== 'online');
-  const faults = store.allCompartments(now).filter((c) => c.state === 'fault');
-  const breached = store.ticketViews(now).filter((t) => t.breached);
+  const people = store.residentViews(now).filter((r) => r.status === 'active').slice(0, 5);
+  const requests = store.ticketViews(now).filter((t) => t.status === 'open');
 
   return html`
     ${pageHead({
-      title: 'Today at Greenwood Palms',
-      sub: `${m.podsTotal} pods, ${m.total} lockers, ${m.activeResidents} residents on the app.`,
-      actions: [
-        btn({ label: 'Open a locker', action: 'open-unlock', tone: 'primary', iconName: 'unlock' }),
-        btn({ label: 'Report a problem', action: 'open-new-ticket', iconName: 'alert' }),
-      ],
+      title: 'Society pulse',
+      sub: 'A read-only view of the people, locker capacity and requests in your society.',
     })}
 
-    ${raw(attentionBanner({ degradedPods, faults, overdue, breached, pending: m.pendingApprovals }).str ?? '')}
+    ${requests.length ? raw(banner({
+      tone: 'attention', iconName: 'alert',
+      title: `${requests.length} resident request${requests.length === 1 ? '' : 's'} need your attention.`,
+      text: 'Review the request, then send it to a guard or close it with a recorded reason.',
+      actions: [btn({ label: 'Review requests', action: 'goto', tone: 'secondary', data: { view: 'tickets', q: 'new' } })],
+    }).str ?? '') : ''}
 
     <div class="grid grid--stats">
-      ${stat({
-        label: 'Lockers',
-        value: m.available,
-        unit: `of ${m.total} free`,
-        tone: m.available === 0 ? 'critical' : null,
-        bars: [
-          { tone: 'ready', count: m.available },
-          { tone: 'neutral', count: m.occupied - m.overdue },
-          { tone: 'attention', count: m.overdue },
-          { tone: 'open', count: m.ajar },
-          { tone: 'critical', count: m.fault },
-        ],
-        foot: raw(`<b>${m.holding}</b> holding a parcel`
-          + `<span class="stat__sep">·</span>`
-          + (m.overdue ? `<span class="is-attention">${m.overdue} overdue</span><span class="stat__sep">·</span>` : '')
-          + (m.fault ? `<span class="is-critical">${m.fault} out of service</span>` : 'all working')),
+      ${stat({ label: 'People', value: m.activeResidents, unit: 'active residents', foot: `${store.data.society.totalFlats} flats in the society` })}
+      ${stat({ label: 'Locker capacity', value: m.available, unit: `of ${m.total} free`, tone: m.available === 0 ? 'critical' : null,
+        foot: `${m.holding} lockers currently in use` })}
+      ${stat({ label: 'Booked today', value: m.todayDrops, unit: 'lockers used', foot: `${m.todayPickups} collections completed` })}
+      ${stat({ label: 'Requests', value: requests.length, unit: 'need triage', tone: requests.length ? 'attention' : null,
+        foot: `${store.ticketViews(now).filter((t) => t.status === 'in_progress').length} with guards now` })}
+    </div>
+
+    <div class="grid grid--split section-gap">
+      ${card({
+        title: 'People in your society',
+        sub: 'Who is registered, how often they use lockers, and whether they have a parcel now.',
+        action: btn({ label: 'See all people', action: 'goto', data: { view: 'residents' } }),
+        body: peopleList(people),
       })}
 
-      ${stat({
-        label: 'Pods reporting',
-        value: `${m.podsOnline}/${m.podsTotal}`,
-        tone: m.podsDegraded ? 'critical' : null,
-        foot: raw(m.podsDegraded
-          ? `<span class="is-critical">${m.podsDegraded} pod${m.podsDegraded > 1 ? 's' : ''} not reporting</span>`
-          : 'All pods checked in within the last 5 minutes'),
-      })}
-
-      ${stat({
-        label: 'Today',
-        value: m.todayDrops,
-        unit: 'dropped',
-        foot: raw(`<b>${m.todayPickups}</b> collected today`),
-      })}
-
-      ${stat({
-        label: 'Needs a decision',
-        value: m.pendingApprovals + m.openTickets,
-        tone: breached.length ? 'critical' : null,
-        foot: raw(`<b>${m.pendingApprovals}</b> to verify<span class="stat__sep">·</span>`
-          + `<b>${m.openTickets}</b> open ticket${m.openTickets === 1 ? '' : 's'}`
-          + (breached.length ? `<span class="stat__sep">·</span><span class="is-critical">${breached.length} past target</span>` : '')),
+      ${card({
+        title: 'Locker bookings over time',
+        sub: 'A calendar view of daily locker bookings. Darker squares mean busier days.',
+        body: bookingCalendar(query.day),
       })}
     </div>
 
     <div class="grid grid--split section-gap">
       ${card({
-        title: 'Parcels past the collection window',
-        sub: `Uncollected for more than ${store.data.society.policy.overdueHours} hours. Every one of these is a locker someone else can’t use.`,
-        action: overdue.length ? btn({ label: 'See all parcels', action: 'goto', data: { view: 'parcels' } }) : null,
-        body: overdue.length
-          ? overdueList(overdue)
-          : empty({
-              iconName: 'checkCir',
-              title: 'Nothing overdue',
-              text: `Every parcel in a pod has been there less than ${store.data.society.policy.overdueHours} hours.`,
-              inline: true,
-            }),
+        title: 'Pod capacity now',
+        sub: 'See where couriers and residents can still find space.',
+        action: btn({ label: 'Open capacity', action: 'goto', data: { view: 'pods' } }),
+        body: podCapacity(now),
       })}
 
       ${card({
-        title: 'Locker space by size',
-        sub: 'Small lockers usually run out first. This is what a courier will find when they arrive.',
-        action: btn({ label: 'Pod detail', action: 'goto', data: { view: 'pods' } }),
-        body: capacityBars(store.capacityBySize(now)),
-      })}
-    </div>
-
-    <div class="section-gap">
-      ${card({
-        title: 'Recent activity',
-        sub: 'Drop-offs, collections, staff actions and hardware events, newest first.',
-        action: btn({ label: 'Full log', action: 'goto', data: { view: 'activity' } }),
-        body: activityFeed(store.activity({ limit: 8 }, now)),
+        title: 'Requests waiting for you',
+        sub: 'New resident issues require a routing decision before a guard can act.',
+        action: btn({ label: 'All requests', action: 'goto', data: { view: 'tickets', q: 'new' } }),
+        body: requests.length ? requestList(requests) : empty({ iconName: 'checkCir', title: 'No new requests', text: 'New resident reports will appear here for you to review.', inline: true }),
       })}
     </div>`;
 }
 
-/* One banner, ordered by how much it costs to ignore. The old build hardcoded
-   "(Pod A-10)" and a literal pod count of 3 into its alert text. */
-function attentionBanner({ degradedPods, faults, overdue, breached, pending }) {
-  if (degradedPods.length) {
-    const p = degradedPods[0];
-    return banner({
-      tone: 'critical', iconName: 'wifiOff',
-      title: `${p.pod.name} stopped reporting ${ago(p.pod.lastPingAt)}.`,
-      text: `Deliveries to it may be failing without anyone being told.${degradedPods.length > 1 ? ` ${degradedPods.length - 1} other pod also affected.` : ''}`,
-      actions: [btn({ label: 'Check the pod', action: 'goto', tone: 'secondary', data: { view: 'pods', id: p.pod.id } })],
-    });
-  }
-  if (breached.length) {
-    return banner({
-      tone: 'critical', iconName: 'clock',
-      title: `${breached.length} ticket${breached.length > 1 ? 's are' : ' is'} past the response target.`,
-      text: 'These are the ones residents chase in the WhatsApp group.',
-      actions: [btn({ label: 'Open tickets', action: 'goto', tone: 'secondary', data: { view: 'tickets', q: 'open' } })],
-    });
-  }
-  if (faults.length) {
-    return banner({
-      tone: 'attention', iconName: 'alert',
-      title: `${faults.length} locker${faults.length > 1 ? 's are' : ' is'} out of service.`,
-      text: `${faults.map((f) => `${f.id} in ${f.pod.name}`).join(', ')}.`,
-      actions: [btn({ label: 'Inspect', action: 'goto', tone: 'secondary', data: { view: 'pods', id: faults[0].pod.id, locker: faults[0].id } })],
-    });
-  }
-  if (overdue.length) {
-    return banner({
-      tone: 'attention', iconName: 'clock',
-      title: `${overdue.length} parcel${overdue.length > 1 ? 's have' : ' has'} been sitting for more than ${store.data.society.policy.overdueHours} hours.`,
-      text: 'Chasing these frees up lockers for the evening delivery run.',
-      actions: [btn({ label: 'Review them', action: 'goto', tone: 'secondary', data: { view: 'parcels' } })],
-    });
-  }
-  if (pending) {
-    return banner({
-      tone: 'info', iconName: 'users',
-      title: `${pending} resident${pending > 1 ? 's are' : ' is'} waiting to be verified.`,
-      text: 'They can’t receive parcels until you approve them.',
-      actions: [btn({ label: 'Review requests', action: 'goto', tone: 'secondary', data: { view: 'residents', q: 'pending' } })],
-    });
-  }
-  return banner({
-    tone: 'ready', iconName: 'checkCir',
-    title: 'Nothing needs you right now.',
-    text: 'All pods are reporting, no lockers are out of service, and nothing is overdue.',
-  });
-}
-
-function overdueList(parcels) {
-  return html`<div class="list-rows">${raw(parcels.map((p) => html`
+function peopleList(people) {
+  return html`<div class="list-rows">${raw(people.map((r) => html`
     <div class="list-row">
       <div class="list-row__main">
-        <span class="list-row__badge list-row__badge--attention">${p.compartmentId}</span>
-        <div class="stack g-1" style="min-width:0">
-          <span class="t-item">${p.residentName} <span class="code">${p.flat}</span></span>
-          <span class="t-meta">
-            ${p.courier} · ${duration(p.ageHours)} in the pod ·
-            ${p.remindersSent
-              ? raw(`${p.remindersSent} reminder${p.remindersSent > 1 ? 's' : ''} sent, last ${esc(ago(p.lastReminderAt))}`)
-              : 'no reminders sent yet'}
-          </span>
+        <span class="avatar">${esc(r.name.split(' ').map((part) => part[0]).slice(0, 2).join(''))}</span>
+        <div class="stack g-1">
+          <span class="t-item">${r.name} <span class="code">${r.flat}</span></span>
+          <span class="t-meta">${r.totalDeliveries} locker booking${r.totalDeliveries === 1 ? '' : 's'} · ${r.tower}</span>
         </div>
       </div>
-      <div class="row g-2">
-        ${p.onHold ? pill('On hold', 'neutral', '⏸') : ''}
-        ${btn({ label: 'Remind', action: 'remind', iconName: 'bell', data: { parcel: p.id } })}
-        ${btn({ label: 'Open locker', action: 'open-unlock', data: { pod: p.podId, comp: p.compartmentId } })}
-      </div>
+      ${r.activeParcels ? pill(`Using ${r.activeParcels} now`, 'attention', '!') : pill('No active booking', 'ready', '○')}
     </div>`).map((r) => r.str ?? r).join(''))}</div>`;
 }
 
-/* ==========================================================================
-   GUARD CONSOLE
-   ---------------------------------------------------------------------------
-   Phone-first. A guard is standing at a gate, at night, one-handed, with a
-   resident waiting. They need pod status, the locker in front of them, and a
-   way to open it. Not a 9-column table and not 284 phone numbers.
-   ========================================================================== */
+function bookingCalendar(selectedDay) {
+  const byDay = new Map();
+  store.data.pods.forEach((pod) => pod.history.forEach((day) => {
+    const current = byDay.get(day.date) || { date: day.date, bookings: 0, pickups: 0, incidents: 0 };
+    current.bookings += day.drops;
+    current.pickups += day.pickups;
+    current.incidents += day.incidents || 0;
+    byDay.set(day.date, current);
+  }));
+  const days = Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date));
+  const max = Math.max(...days.map((day) => day.bookings), 1);
+  const selected = byDay.get(selectedDay) || days[days.length - 1];
+  const level = (bookings) => Math.min(4, Math.max(1, Math.ceil((bookings / max) * 4)));
+
+  return html`
+    <div class="heatmap" aria-label="Daily locker booking history">
+      <div class="heatmap__grid">${raw(days.map((day) => `
+        <button type="button" class="heatmap__cell heatmap__cell--l${level(day.bookings)}${day.date === selected.date ? ' is-selected' : ''}"
+          data-action="set-query" data-key="day" data-value="${esc(day.date)}"
+          aria-label="${esc(`${day.date}: ${day.bookings} locker bookings, ${day.pickups} collections`)}"
+          title="${esc(`${day.date}: ${day.bookings} booked · ${day.pickups} collected`)}"></button>`).join(''))}</div>
+      <div class="heatmap__legend"><span>Less busy</span><i class="heatmap__sw heatmap__sw--l1"></i><i class="heatmap__sw heatmap__sw--l2"></i><i class="heatmap__sw heatmap__sw--l3"></i><i class="heatmap__sw heatmap__sw--l4"></i><span>Busier</span></div>
+    </div>
+    <div class="booking-summary">
+      <span class="t-label">${esc(selected.date)}</span>
+      <strong>${selected.bookings} lockers booked</strong>
+      <span>${selected.pickups} collected${selected.incidents ? ` · ${selected.incidents} incident${selected.incidents > 1 ? 's' : ''}` : ''}</span>
+    </div>`;
+}
+
+function podCapacity(now) {
+  return html`<div class="capacity pod-capacity">${raw(store.data.pods.map((pod) => {
+    const lockers = pod.compartments.map((comp) => store.compartmentView(pod, comp, now));
+    const available = lockers.filter((locker) => locker.state === 'available').length;
+    const fault = lockers.filter((locker) => locker.state === 'fault').length;
+    const inUse = lockers.length - available - fault;
+    return `<div class="capacity__row">
+      <span class="capacity__label">${esc(pod.name.replace(' Pod', ''))}</span>
+      <span class="capacity__track"><span class="capacity__fill${available / lockers.length < .25 ? ' capacity__fill--tight' : ''}" style="width:${(inUse / lockers.length) * 100}%"></span></span>
+      <span class="capacity__num">${inUse} booked · ${available} free</span>
+    </div>`;
+  }).join(''))}</div>`;
+}
+
+function requestList(requests) {
+  return html`<div class="list-rows">${raw(requests.slice(0, 3).map((t) => html`
+    <div class="list-row">
+      <div class="list-row__main">
+        <span class="list-row__badge list-row__badge--attention">${t.compartmentId || 'Pod'}</span>
+        <div class="stack g-1">
+          <span class="t-item">${t.title}</span>
+          <span class="t-meta">${t.pod?.name || 'General request'} · ${t.raisedByName} · ${ago(t.raisedAt)}</span>
+        </div>
+      </div>
+      ${btn({ label: 'Review', action: 'open-ticket', data: { id: t.id } })}
+    </div>`).map((r) => r.str ?? r).join(''))}</div>`;
+}
 
 function guardConsole() {
   const now = Date.now();
+  const tasks = store.ticketViews(now).filter((t) => t.assigneeId === store.user.id && !['resolved', 'closed'].includes(t.status));
+  const newTasks = tasks.filter((t) => t.status === 'assigned');
+  const working = tasks.filter((t) => t.status === 'in_progress');
   const m = store.metrics(now);
-  const pods = store.data.pods.map((p) => ({ pod: p, status: store.podStatus(p, now) }));
-  const overdue = store.liveParcels(now).filter((p) => p.overdue);
-  const faults = store.allCompartments(now).filter((c) => c.state === 'fault');
-  const ajar = store.allCompartments(now).filter((c) => c.state === 'ajar');
 
   return html`
-    ${pageHead({
-      title: `Gate console`,
-      sub: `Signed in as ${store.user.name}. Everything you do here is recorded against your name.`,
-    })}
-
-    <div class="stack g-3" style="margin-bottom:var(--s-6)">
-      ${btn({ label: 'Open a locker for a resident', action: 'open-unlock', tone: 'primary', size: 'lg', iconName: 'unlock' })}
-      <div class="btn-group">
-        ${btn({ label: 'Find a parcel', action: 'open-search', size: 'lg', iconName: 'search' })}
-        ${btn({ label: 'Report a problem', action: 'open-new-ticket', size: 'lg', iconName: 'alert' })}
-      </div>
-    </div>
-
-    ${ajar.length ? raw(banner({
-      tone: 'open', iconName: 'alert',
-      title: `${ajar.length} locker door${ajar.length > 1 ? 's are' : ' is'} open.`,
-      text: `${ajar.map((c) => `${c.id} in ${c.pod.name}`).join(', ')}. Worth walking past.`,
-    }).str ?? '') : ''}
-
+    ${pageHead({ title: 'Your guard tasks', sub: 'Accept new requests, inspect the pod, then submit the fix with evidence.' })}
+    ${newTasks.length ? raw(banner({ tone: 'attention', iconName: 'alert', title: `${newTasks.length} new request${newTasks.length === 1 ? '' : 's'} just arrived.`, text: 'Accept the task before you head to the pod so the admin knows it is being handled.' }).str ?? '') : ''}
     <div class="grid grid--stats" style="margin-bottom:var(--s-6)">
-      ${stat({ label: 'Free lockers', value: m.available, unit: `of ${m.total}` })}
-      ${stat({
-        label: 'Pods reporting', value: `${m.podsOnline}/${m.podsTotal}`,
-        tone: m.podsDegraded ? 'critical' : null,
-        foot: m.podsDegraded ? raw('<span class="is-critical">Check the offline pod</span>') : 'All fine',
-      })}
-      ${stat({ label: 'Out of service', value: m.fault, tone: m.fault ? 'critical' : null })}
-      ${stat({ label: 'Overdue parcels', value: overdue.length, tone: overdue.length ? 'attention' : null })}
+      ${stat({ label: 'New tasks', value: newTasks.length, tone: newTasks.length ? 'attention' : null, foot: 'Waiting for you to accept' })}
+      ${stat({ label: 'In progress', value: working.length, foot: 'Tasks you are working on now' })}
+      ${stat({ label: 'Free lockers', value: m.available, unit: `of ${m.total}`, foot: 'Across all pods' })}
+      ${stat({ label: 'Pods online', value: `${m.podsOnline}/${m.podsTotal}`, foot: 'Live reporting status' })}
     </div>
+    ${card({ title: 'Action queue', sub: 'These are the requests assigned to you. The card includes the pod, locker and resident report.', body: tasks.length ? guardTaskList(tasks) : empty({ iconName: 'checkCir', title: 'Nothing assigned to you', text: 'New work sent by the society admin will appear here immediately.', inline: true }) })}
+    <div class="section-gap">${card({ title: 'Pod status', sub: 'Open a pod when you arrive to inspect its lockers or help a resident.', action: btn({ label: 'All pods', action: 'goto', data: { view: 'pods' } }), body: guardPodList(now) })}</div>`;
+}
 
-    ${card({
-      title: 'Pods',
-      sub: 'Tap a pod to see its lockers.',
-      body: html`<div class="list-rows">${raw(pods.map(({ pod, status }) => html`
-        <div class="list-row">
-          <div class="list-row__main">
-            <span class="list-row__badge ${raw(status.key === 'online' ? '' : 'list-row__badge--critical')}">${raw(icon('box', 16))}</span>
-            <div class="stack g-1">
-              <span class="t-item">${pod.name}</span>
-              <span class="t-meta">${pod.location}</span>
-            </div>
-          </div>
-          <div class="row g-2">
-            ${pill(status.label, status.tone, status.key === 'online' ? '●' : '!')}
-            ${btn({ label: 'Lockers', action: 'goto', data: { view: 'pods', id: pod.id } })}
-          </div>
-        </div>`).map((r) => r.str ?? r).join(''))}</div>`,
-    })}
+function guardTaskList(tasks) {
+  return html`<div class="guard-task-list">${raw(tasks.map((t) => html`
+    <article class="guard-task guard-task--${t.status}">
+      <div class="row between wrap g-2"><span class="code">${t.id}</span>${pill(({ assigned: 'New request', in_progress: 'In progress', escalated: 'With Tuckit' })[t.status] || t.status, t.status === 'assigned' ? 'attention' : 'neutral')}</div>
+      <h2 class="t-section">${t.title}</h2>
+      <p class="t-sub">${t.pod?.name || 'Pod to be confirmed'}${t.compartmentId ? ` · Locker ${t.compartmentId}` : ''}</p>
+      <p class="t-body">${t.description}</p>
+      <div class="guard-task__foot"><span>Reported ${ago(t.raisedAt)} by ${t.raisedByName}</span><div class="row g-2">${t.status === 'assigned' ? btn({ label: 'Accept task', action: 'accept-request', tone: 'primary', data: { id: t.id } }) : btn({ label: 'Open task', action: 'open-ticket', data: { id: t.id } })}</div></div>
+    </article>`).map((r) => r.str ?? r).join(''))}</div>`;
+}
 
-    ${faults.length ? html`<div class="section-gap">${card({
-      title: 'Lockers out of service',
-      sub: 'Don’t direct couriers or residents to these.',
-      body: html`<div class="list-rows">${raw(faults.map((c) => html`
-        <div class="list-row">
-          <div class="list-row__main">
-            <span class="list-row__badge list-row__badge--critical">${c.id}</span>
-            <div class="stack g-1">
-              <span class="t-item">${c.pod.name}</span>
-              <span class="t-meta">${c.fault ? c.fault.detail : 'Reported faulty'} · reported ${ago(c.fault?.detectedAt)}</span>
-            </div>
-          </div>
-          ${btn({ label: 'Details', action: 'inspect', data: { pod: c.pod.id, comp: c.id } })}
-        </div>`).map((r) => r.str ?? r).join(''))}</div>`,
-    })}</div>` : ''}
-
-    <div class="section-gap">
-      ${card({
-        title: 'What happened recently',
-        sub: 'Across all pods.',
-        body: activityFeed(store.activity({ limit: 6 }, now)),
-      })}
-    </div>`;
+function guardPodList(now) {
+  return html`<div class="list-rows">${raw(store.data.pods.map((pod) => {
+    const status = store.podStatus(pod, now);
+    return html`<div class="list-row"><div class="list-row__main"><span class="list-row__badge">${raw(icon('box', 16))}</span><div class="stack g-1"><span class="t-item">${pod.name}</span><span class="t-meta">${pod.location}</span></div></div><div class="row g-2">${pill(status.label, status.tone)}${btn({ label: 'Open pod', action: 'goto', data: { view: 'pods', id: pod.id } })}</div></div>`;
+  }).map((r) => r.str ?? r).join(''))}</div>`;
 }

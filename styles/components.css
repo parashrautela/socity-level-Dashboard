@@ -598,6 +598,39 @@ dialog.drawer[open] { animation: drawer-in var(--normal); }
 .capacity__fill--full { background: var(--critical); }
 .capacity__num { font-size: var(--text-sm); color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Booking history — intentionally a compact GitHub-like heatmap rather than
+   another line chart. Each square is a day; selecting it reveals its totals. */
+.heatmap { display: flex; flex-direction: column; gap: var(--s-3); }
+.heatmap__grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.heatmap__cell {
+  appearance: none; aspect-ratio: 1; min-width: 18px; border: 1px solid var(--line);
+  border-radius: var(--r-xs); cursor: pointer; background: var(--surface-mute);
+  transition: transform var(--fast), box-shadow var(--fast);
+}
+.heatmap__cell:hover { transform: translateY(-1px); }
+.heatmap__cell.is-selected { box-shadow: var(--focus); position: relative; z-index: 1; }
+.heatmap__cell--l1, .heatmap__sw--l1 { background: #e5eee8; border-color: #c9ddcf; }
+.heatmap__cell--l2, .heatmap__sw--l2 { background: #b9d6c1; border-color: #9ec4aa; }
+.heatmap__cell--l3, .heatmap__sw--l3 { background: #699f79; border-color: #548a65; }
+.heatmap__cell--l4, .heatmap__sw--l4 { background: #1c6647; border-color: #18553d; }
+.heatmap__legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: var(--text-xs); color: var(--text-muted); }
+.heatmap__legend span:first-child { margin-right: 3px; }
+.heatmap__legend span:last-child { margin-left: 3px; }
+.heatmap__sw { display: block; width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 2px; }
+.booking-summary { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-sunken); font-size: var(--text-sm); color: var(--text-muted); }
+.booking-summary strong { color: var(--ink); }
+.pod-capacity .capacity__label { font-family: var(--font-sans); }
+
+/* Guard work cards have a larger tap target and retain their task context on
+   narrow screens, where this surface is normally used. */
+.guard-task-list { display: grid; gap: var(--s-3); }
+.guard-task { border: 1px solid var(--line); border-left: 4px solid var(--neutral); border-radius: var(--r-md); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); background: var(--surface-sunken); }
+.guard-task--assigned { border-left-color: var(--attention); background: var(--attention-bg); }
+.guard-task--in_progress { border-left-color: var(--brand); }
+.guard-task__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); flex-wrap: wrap; color: var(--text-muted); font-size: var(--text-sm); }
+.request-location { display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-3) 0; margin-top: var(--s-3); border-top: 1px solid var(--line-soft); color: var(--text-muted); font-size: var(--text-sm); }
+.resolution-evidence { border: 1px solid var(--ready-line); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); background: var(--ready-bg); }
+
 /* Guard quick-console: the phone-first surface for gate staff. */
 .guard-console { display: none; }
 .guard-console .btn { justify-content: flex-start; }
@@ -627,4 +660,8 @@ dialog.drawer[open] { animation: drawer-in var(--normal); }
   .btn-group { display: flex; width: 100%; }
   .btn-group > .btn { flex: 1 1 auto; }
   .locker-list .locker { flex-wrap: wrap; }
+  .booking-summary { grid-template-columns: 1fr; gap: var(--s-1); }
+  .heatmap__grid { grid-template-columns: repeat(8, 1fr); }
+  .guard-task__foot { align-items: stretch; }
+  .guard-task__foot .btn { width: 100%; }
 }

@@ -1,130 +1,99 @@
-/* ==========================================================================
-   INCIDENTS & TICKETS
-   ---------------------------------------------------------------------------
-   • The SLA counts down from a real deadline and says "overdue" when it is.
-     The audited build stored the sentence "8 hrs remaining", which never moved
-     — defeating the one thing §4.4 says this surface is for.
-   • Tickets have an owner, a note thread, and can be reopened. Previously the
-     only transitions were resolve and escalate, with no assignee and no thread.
-   • Resolving a hardware ticket puts the locker back into service, which was
-     otherwise a permanent fault with no route out.
-   ========================================================================== */
+/* Requests are the hand-off between the society admin and the guard team. */
 
 import { store } from '../store.js';
 import { html, raw, esc, icon } from '../lib/dom.js';
 import { ago, until, dateTime } from '../lib/format.js';
 import { pageHead, card, btn, pill, empty, TICKET_STATUS, SEVERITY } from '../ui/components.js';
 
-export function renderTickets(routeId, query) {
+export function renderTickets(_routeId, query = {}) {
   const now = Date.now();
   const all = store.ticketViews(now);
-  const filter = query.q || 'open';
+  const admin = store.isAdmin;
+  const filter = query.q || (admin ? 'new' : 'mine');
+  const mine = all.filter((ticket) => ticket.assigneeId === store.user.id);
+  const filters = admin
+    ? [
+        ['new', `New (${all.filter((ticket) => ticket.status === 'open').length})`],
+        ['active', `With guards (${all.filter((ticket) => ['assigned', 'in_progress', 'escalated'].includes(ticket.status)).length})`],
+        ['resolved', `Resolved (${all.filter((ticket) => ticket.status === 'resolved').length})`],
+        ['closed', `Closed (${all.filter((ticket) => ticket.status === 'closed').length})`],
+        ['all', `All (${all.length})`],
+      ]
+    : [
+        ['mine', `My tasks (${mine.filter((ticket) => !['resolved', 'closed'].includes(ticket.status)).length})`],
+        ['resolved', `Resolved (${mine.filter((ticket) => ticket.status === 'resolved').length})`],
+        ['all', `All assigned (${mine.length})`],
+      ];
 
-  const counts = {
-    open: all.filter((t) => t.isOpen).length,
-    escalated: all.filter((t) => t.status === 'escalated').length,
-    resolved: all.filter((t) => t.status === 'resolved').length,
-    all: all.length,
-  };
-
-  let rows = all;
-  if (filter === 'open') rows = all.filter((t) => t.isOpen);
-  else if (filter === 'escalated') rows = all.filter((t) => t.status === 'escalated');
-  else if (filter === 'resolved') rows = all.filter((t) => t.status === 'resolved');
-  else if (filter === 'mine') rows = all.filter((t) => t.assigneeId === store.user.id);
+  let rows = admin ? all : mine;
+  if (filter === 'new') rows = rows.filter((ticket) => ticket.status === 'open');
+  else if (filter === 'active') rows = rows.filter((ticket) => ['assigned', 'in_progress', 'escalated'].includes(ticket.status));
+  else if (filter === 'mine') rows = rows.filter((ticket) => !['resolved', 'closed'].includes(ticket.status));
+  else if (filter !== 'all') rows = rows.filter((ticket) => ticket.status === filter);
 
   rows = rows.slice().sort((a, b) => {
-    if (a.breached !== b.breached) return a.breached ? -1 : 1;
-    return new Date(b.raisedAt) - new Date(a.raisedAt);
+    const rank = { open: 0, assigned: 1, in_progress: 2, escalated: 3, resolved: 4, closed: 5 };
+    return rank[a.status] - rank[b.status] || new Date(b.raisedAt) - new Date(a.raisedAt);
   });
-
-  const breached = all.filter((t) => t.breached);
 
   return html`
     ${pageHead({
-      title: 'Incidents & tickets',
-      sub: 'Hardware faults, resident complaints and courier problems — in one place, with an owner and a response target.',
-      actions: [
-        btn({ label: 'Raise a ticket', action: 'open-new-ticket', tone: 'primary', iconName: 'plus' }),
-        store.can('reports.export') ? btn({ label: 'Export', action: 'export-tickets', iconName: 'download' }) : '',
-      ].filter(Boolean),
+      title: admin ? 'Resident requests' : 'Requests assigned to you',
+      sub: admin
+        ? 'Review incoming resident reports, send physical work to a guard, then close the request with a clear record.'
+        : 'Accept a task, inspect the pod or locker, then submit a note and photo evidence before marking it resolved.',
+      actions: !admin && store.can('tickets.create') ? [btn({ label: 'Report issue', action: 'open-new-ticket', tone: 'secondary', iconName: 'alert' })] : [],
     })}
 
-    ${breached.length ? raw(`
-      <div class="banner banner--critical" role="alert">
-        <div class="banner__body">${icon('clock', 16)}
-          <div class="banner__text"><b>${breached.length} ticket${breached.length > 1 ? 's are' : ' is'} past the response target.</b>
-          ${esc(breached.map((t) => t.id).join(', '))}</div>
-        </div>
-      </div>`) : ''}
-
-    <div class="seg" role="tablist" aria-label="Filter tickets" style="margin-bottom:var(--s-4)">
-      ${raw([
-        ['open', `Open (${counts.open})`],
-        ['mine', `Assigned to me (${all.filter((t) => t.assigneeId === store.user.id).length})`],
-        ['escalated', `With Tuckit (${counts.escalated})`],
-        ['resolved', `Resolved (${counts.resolved})`],
-        ['all', `All (${counts.all})`],
-      ].map(([key, label]) =>
-        `<button type="button" class="seg__btn" role="tab" aria-selected="${key === filter}"
-           data-action="set-query" data-key="q" data-value="${esc(key)}">${esc(label)}</button>`).join(''))}
+    <div class="seg" role="tablist" aria-label="Filter requests" style="margin-bottom:var(--s-4)">
+      ${raw(filters.map(([key, label]) => `<button type="button" class="seg__btn" role="tab" aria-selected="${key === filter}"
+        data-action="set-query" data-key="q" data-value="${esc(key)}">${esc(label)}</button>`).join(''))}
     </div>
 
     ${rows.length
-      ? html`<div class="stack g-4">${raw(rows.map((t) => ticketCard(t, now)).map((r) => r.str ?? r).join(''))}</div>`
-      : empty({
-          iconName: 'checkCir',
-          title: filter === 'open' ? 'No open tickets' : 'Nothing here',
-          text: filter === 'open'
-            ? 'Everything raised so far has been dealt with. New hardware faults open a ticket automatically.'
-            : 'Try a different filter.',
-        })}`;
+      ? html`<div class="stack g-4">${raw(rows.map((ticket) => requestCard(ticket, now)).map((row) => row.str ?? row).join(''))}</div>`
+      : empty({ iconName: 'checkCir', title: 'Nothing here', text: admin ? 'New resident reports will appear here when they need a routing decision.' : 'Tasks sent to you will appear here immediately.' })}`;
 }
 
-function ticketCard(t, now) {
-  const status = TICKET_STATUS[t.status];
-  const sev = SEVERITY[t.severity];
-  const sla = until(t.slaDueAt, now);
-  const tone = t.status === 'resolved' ? 'ready'
-    : t.breached || t.status === 'escalated' ? 'critical'
-    : t.severity === 'high' ? 'attention' : 'neutral';
+function requestCard(ticket, now) {
+  const status = TICKET_STATUS[ticket.status] || TICKET_STATUS.open;
+  const severity = SEVERITY[ticket.severity];
+  const sla = until(ticket.slaDueAt, now);
+  const tone = ticket.status === 'resolved' ? 'ready'
+    : ticket.status === 'closed' ? 'neutral'
+      : ticket.breached || ticket.status === 'escalated' ? 'critical'
+        : ticket.status === 'open' || ticket.status === 'assigned' ? 'attention' : 'neutral';
 
   return card({
     className: `ticket ticket--${tone}`,
     body: html`
       <div class="row between wrap g-3" style="margin-bottom:var(--s-3)">
         <div class="ticket__meta">
-          <span class="code">${t.id}</span>
+          <span class="code">${ticket.id}</span>
           ${pill(status.label, status.tone)}
-          ${t.severity === 'high' ? pill(sev.label, sev.tone, '!') : pill(sev.label, sev.tone)}
-          <span class="t-label">${t.typeLabel}</span>
+          ${severity ? pill(severity.label, severity.tone) : ''}
+          <span class="t-label">${ticket.typeLabel}</span>
         </div>
-        <div class="row g-3 wrap">
-          ${t.isOpen
-            ? raw(`<span class="t-meta ${sla.overdue ? 'is-critical' : ''}" style="${sla.overdue ? 'color:var(--critical);font-weight:600' : ''}"
-                     title="${esc(`Target: ${dateTime(t.slaDueAt)}`)}">
-                     ${icon('clock', 12)} ${esc(sla.text)} <span style="opacity:.7">(${esc(String(t.slaTargetHours))}h target)</span>
-                   </span>`)
-            : raw(`<span class="t-meta">Closed ${esc(ago(t.resolvedAt || t.raisedAt))}</span>`)}
-          ${btn({ label: 'Open', action: 'open-ticket', data: { id: t.id } })}
-        </div>
+        ${ticket.isOpen ? raw(`<span class="t-meta ${sla.overdue ? 'is-critical' : ''}" title="${esc(`Target: ${dateTime(ticket.slaDueAt)}`)}">${icon('clock', 12)} ${esc(sla.text)}</span>`) : raw(`<span class="t-meta">${ticket.status === 'closed' ? 'Closed' : 'Resolved'} ${esc(ago(ticket.closedAt || ticket.resolvedAt || ticket.raisedAt))}</span>`)}
       </div>
 
-      <h3 class="t-section" style="margin-bottom:5px">${t.title}</h3>
-      <p class="t-body">${t.description}</p>
+      <h2 class="t-section" style="margin-bottom:5px">${ticket.title}</h2>
+      <p class="t-body">${ticket.description}</p>
+
+      <div class="request-location">
+        <span>${icon('box', 14)} ${ticket.pod ? esc(ticket.pod.name) : 'Pod not specified'}${ticket.compartmentId ? raw(` · Locker <span class="code">${esc(ticket.compartmentId)}</span>`) : ''}</span>
+        <span>Reported by <b>${ticket.raisedByName}</b> ${ago(ticket.raisedAt, now)}</span>
+      </div>
+
+      ${ticket.resolution ? html`<div class="resolution-evidence">
+        <span class="t-label">Guard resolution evidence</span>
+        <p>${ticket.resolution.note || 'No written note added.'}</p>
+        <span class="t-meta">Before: ${ticket.resolution.beforePhoto || 'not attached'} · After: ${ticket.resolution.afterPhoto || 'not attached'}</span>
+      </div>` : ''}
 
       <div class="ticket__foot">
-        <span>
-          Raised by <b>${t.raisedByName}</b> ${ago(t.raisedAt, now)}
-          ${t.pod ? raw(` · <b>${esc(t.pod.name)}</b>`) : ''}
-          ${t.compartmentId ? raw(` · <span class="code">${esc(t.compartmentId)}</span>`) : ''}
-        </span>
-        <span>
-          ${t.assigneeName
-            ? raw(`Owner: <b>${esc(t.assigneeName)}</b>`)
-            : t.isOpen ? raw('<b style="color:var(--attention)">No owner yet</b>') : ''}
-          ${t.notes.length ? raw(` · ${t.notes.length} note${t.notes.length > 1 ? 's' : ''}`) : ''}
-        </span>
+        <span>${ticket.assigneeName ? raw(`Sent to <b>${esc(ticket.assigneeName)}</b>`) : raw('<b style="color:var(--attention)">Waiting for admin routing</b>')}</span>
+        ${btn({ label: store.isAdmin ? 'Review request' : 'Open task', action: 'open-ticket', data: { id: ticket.id } })}
       </div>`,
   });
 }
